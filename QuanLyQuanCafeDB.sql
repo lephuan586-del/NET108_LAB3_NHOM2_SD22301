@@ -10,17 +10,17 @@ USE master;
 GO
 
 -- Xóa CSDL cũ (nếu có) để chạy lại script từ đầu
-IF DB_ID(N'QuanLyQuanCafe') IS NOT NULL
+IF DB_ID(N'QuanLyQuanCafeDB') IS NOT NULL
 BEGIN
     ALTER DATABASE QuanLyQuanCafe SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     DROP DATABASE QuanLyQuanCafe;
 END
 GO
 
-CREATE DATABASE QuanLyQuanCafe;
+CREATE DATABASE QuanLyQuanCafeDB;
 GO
 
-USE QuanLyQuanCafe;
+USE QuanLyQuanCafeDB;
 GO
 
 /* =====================================================================
@@ -92,6 +92,135 @@ CREATE TABLE bill_details (
     quantity INT NOT NULL CHECK (quantity > 0),
     price    INT NOT NULL,                           -- đơn giá tại thời điểm bán
     note     NVARCHAR(250) NULL                      -- ít đường, nhiều đá, ...
+);
+GO
+
+/* =====================================================================
+   ===================== PHẦN NÂNG CẤP (BỔ SUNG) ========================
+   Cập nhật theo tài liệu giới thiệu dự án (mục 3.1 - ERD Level 2, 12 bảng)
+   - Toàn bộ code ở trên được GIỮ NGUYÊN, chỉ bổ sung phần dưới đây.
+   - Thêm 6 bảng mới: members, point_rules, promotions, shifts,
+     point_transactions, work_schedules
+   - Thêm cột mới cho bills (8 cột) và bill_details (2 cột)
+   - Thêm dữ liệu mẫu cho các bảng mới và điền giá trị cho cột mới
+   ===================================================================== */
+
+/* =====================================================================
+   PHẦN 4: TẠO BẢNG MỚI (nhóm không phụ thuộc bảng nào mới)
+   ===================================================================== */
+
+-- 7. Hội viên (UC14, UC15, UC16, UC17, UC18, UC20)
+CREATE TABLE members (
+    id          INT PRIMARY KEY IDENTITY,
+    code        VARCHAR(10) NOT NULL UNIQUE,         -- mã hội viên hiển thị
+    full_name   NVARCHAR(100) NOT NULL,
+    phone       VARCHAR(10) NOT NULL UNIQUE,         -- dùng để tra cứu nhanh
+    email       VARCHAR(100) NULL,
+    birthday    DATE NULL,
+    points      INT NOT NULL DEFAULT 0,              -- số điểm hiện có
+    total_spent INT NOT NULL DEFAULT 0,              -- tổng chi tiêu tích lũy (đồng)
+    joined_at   DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm đăng ký
+    consent_at  DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm khách đồng ý lưu thông tin
+    active      BIT NOT NULL DEFAULT 1,              -- 1 = hoạt động, 0 = bị khóa
+    CONSTRAINT CK_members_points CHECK (points >= 0)
+);
+GO
+
+-- 8. Quy tắc tích điểm - chỉ có 1 dòng hiện hành (UC19)
+CREATE TABLE point_rules (
+    id              INT PRIMARY KEY IDENTITY,
+    spend_per_point INT NOT NULL CHECK (spend_per_point > 0), -- chi bao nhiêu đồng được 1 điểm
+    point_value     INT NOT NULL CHECK (point_value > 0),     -- 1 điểm quy đổi bao nhiêu đồng
+    min_redeem_pts  INT NOT NULL,                             -- số điểm tối thiểu được dùng
+    max_redeem_pct  INT NOT NULL,                             -- % tối đa số tiền trả bằng điểm
+    updated_at      DATETIME NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT CK_point_rules_min CHECK (min_redeem_pts >= 0),
+    CONSTRAINT CK_point_rules_pct CHECK (max_redeem_pct BETWEEN 1 AND 100)
+);
+GO
+
+-- 9. Khuyến mãi (UC25)
+CREATE TABLE promotions (
+    id             INT PRIMARY KEY IDENTITY,
+    code           VARCHAR(20) NOT NULL UNIQUE,
+    name           NVARCHAR(100) NOT NULL,
+    discount_type  VARCHAR(10) NOT NULL,             -- PERCENT (theo %), AMOUNT (theo số tiền)
+    discount_value INT NOT NULL CHECK (discount_value > 0),
+    min_order      INT NOT NULL DEFAULT 0,           -- giá trị phiếu tối thiểu (đồng)
+    max_discount   INT NULL,                         -- giảm tối đa (đồng), dùng cho loại %
+    start_date     DATETIME NOT NULL,
+    end_date       DATETIME NOT NULL,
+    active         BIT NOT NULL DEFAULT 1,           -- 1 = đang áp dụng, 0 = ngừng
+    CONSTRAINT CK_promotions_type  CHECK (discount_type IN ('PERCENT', 'AMOUNT')),
+    CONSTRAINT CK_promotions_pct   CHECK (discount_type <> 'PERCENT' OR discount_value <= 100),
+    CONSTRAINT CK_promotions_dates CHECK (end_date > start_date)
+);
+GO
+
+-- 10. Ca làm việc (UC26)
+CREATE TABLE shifts (
+    id         INT PRIMARY KEY IDENTITY,
+    name       NVARCHAR(50) NOT NULL UNIQUE,
+    start_time TIME NOT NULL,
+    end_time   TIME NOT NULL,
+    active     BIT NOT NULL DEFAULT 1,               -- 1 = đang dùng, 0 = ngừng dùng
+    CONSTRAINT CK_shifts_time CHECK (end_time > start_time)
+);
+GO
+
+/* =====================================================================
+   PHẦN 5: BỔ SUNG CỘT CHO BẢNG ĐÃ CÓ (bills, bill_details)
+   Không sửa/xóa cột cũ, chỉ ADD thêm cột mới.
+   ===================================================================== */
+
+-- bills: UC05, UC14-UC19, UC24, UC25
+ALTER TABLE bills ADD
+    subtotal        INT NOT NULL CONSTRAINT DF_bills_subtotal DEFAULT 0,        -- tiền trước giảm giá
+    discount_amount INT NOT NULL CONSTRAINT DF_bills_discount DEFAULT 0,        -- tiền giảm từ khuyến mãi
+    points_used     INT NOT NULL CONSTRAINT DF_bills_points_used DEFAULT 0,     -- điểm hội viên đã dùng
+    points_earned   INT NOT NULL CONSTRAINT DF_bills_points_earned DEFAULT 0,   -- điểm được cộng khi chốt
+    payment_method  VARCHAR(10) NULL,                                           -- CASH | TRANSFER | CARD
+    cash_received   INT NULL,                                                   -- tiền khách đưa (tiền mặt)
+    member_id       INT NULL CONSTRAINT FK_bills_members    FOREIGN KEY REFERENCES members(id),
+    promotion_id    INT NULL CONSTRAINT FK_bills_promotions FOREIGN KEY REFERENCES promotions(id),
+    CONSTRAINT CK_bills_payment_method CHECK (payment_method IN ('CASH', 'TRANSFER', 'CARD')),
+    CONSTRAINT CK_bills_amounts CHECK (subtotal >= 0 AND discount_amount >= 0
+                                       AND points_used >= 0 AND points_earned >= 0);
+GO
+
+-- bill_details: UC23 Tùy chọn món (mặc định theo SRS: đường 100%, đá vừa)
+ALTER TABLE bill_details ADD
+    sugar_level INT NULL CONSTRAINT DF_bill_details_sugar DEFAULT 100,          -- mức đường (%)
+    ice_level   VARCHAR(10) NULL CONSTRAINT DF_bill_details_ice DEFAULT 'NORMAL', -- NONE | LESS | NORMAL | MORE
+    CONSTRAINT CK_bill_details_sugar CHECK (sugar_level IN (0, 30, 50, 70, 100)),
+    CONSTRAINT CK_bill_details_ice   CHECK (ice_level IN ('NONE', 'LESS', 'NORMAL', 'MORE'));
+GO
+
+/* =====================================================================
+   PHẦN 6: TẠO BẢNG MỚI (nhóm phụ thuộc bills / users)
+   ===================================================================== */
+
+-- 11. Lịch sử điểm (UC05, UC12, UC17, UC18, UC20)
+CREATE TABLE point_transactions (
+    id         INT PRIMARY KEY IDENTITY,
+    member_id  INT NOT NULL FOREIGN KEY REFERENCES members(id),
+    bill_id    INT NULL FOREIGN KEY REFERENCES bills(id),   -- NULL khi điều chỉnh thủ công
+    points     INT NOT NULL,                                -- dương = cộng, âm = trừ
+    type       VARCHAR(10) NOT NULL,                        -- EARN | REDEEM | REVERSE | ADJUST
+    created_at DATETIME NOT NULL DEFAULT GETDATE(),
+    note       NVARCHAR(250) NULL,                          -- bắt buộc nhập lý do khi ADJUST
+    CONSTRAINT CK_point_transactions_type CHECK (type IN ('EARN', 'REDEEM', 'REVERSE', 'ADJUST')),
+    CONSTRAINT CK_point_transactions_adjust_note CHECK (type <> 'ADJUST' OR note IS NOT NULL)
+);
+GO
+
+-- 12. Phân công ca làm việc (UC26)
+CREATE TABLE work_schedules (
+    id        INT PRIMARY KEY IDENTITY,
+    work_date DATE NOT NULL,
+    shift_id  INT NOT NULL FOREIGN KEY REFERENCES shifts(id),
+    user_id   INT NOT NULL FOREIGN KEY REFERENCES users(id),
+    CONSTRAINT UQ_work_schedules UNIQUE (work_date, shift_id, user_id)  -- không phân công trùng
 );
 GO
 
@@ -183,12 +312,152 @@ INSERT INTO bill_details (bill_id, drink_id, quantity, price, note) VALUES
 GO
 
 /* =====================================================================
+   PHẦN 7: DỮ LIỆU MẪU CHO BẢNG MỚI VÀ CỘT MỚI
+   ===================================================================== */
+
+-- ---------- point_rules ----------
+-- 10.000đ = 1 điểm | 1 điểm = 1.000đ | dùng tối thiểu 10 điểm | tối đa 50% hóa đơn
+INSERT INTO point_rules (spend_per_point, point_value, min_redeem_pts, max_redeem_pct, updated_at) VALUES
+(10000, 1000, 10, 50, '2026-11-01 08:00:00');
+GO
+
+-- ---------- promotions ----------
+INSERT INTO promotions (code, name, discount_type, discount_value, min_order, max_discount, start_date, end_date, active) VALUES
+('GIAM10',     N'Giảm 10% cho phiếu từ 50.000đ',      'PERCENT', 10, 50000,  20000, '2026-11-01 00:00:00', '2026-12-31 23:59:59', 1),
+('GIAM15K',    N'Giảm 15.000đ cho phiếu từ 100.000đ', 'AMOUNT',  15000, 100000, NULL,  '2026-11-01 00:00:00', '2026-12-31 23:59:59', 1),
+('NOEL',       N'Khuyến mãi Giáng sinh giảm 20%',     'PERCENT', 20, 80000,  30000, '2026-12-20 00:00:00', '2026-12-26 23:59:59', 1),
+('KHAITRUONG', N'Khai trương giảm 15% (đã kết thúc)', 'PERCENT', 15, 0,      25000, '2026-09-01 00:00:00', '2026-09-30 23:59:59', 0);
+GO
+
+-- ---------- shifts ----------
+INSERT INTO shifts (name, start_time, end_time, active) VALUES
+(N'Ca sáng',      '06:00', '12:00', 1),
+(N'Ca chiều',     '12:00', '18:00', 1),
+(N'Ca tối',       '18:00', '23:00', 1),
+(N'Ca hành chính','08:00', '17:00', 0);
+GO
+
+-- ---------- members ----------
+INSERT INTO members (code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active) VALUES
+('TV001', N'Nguyễn Thị Lan', '0912000001', 'lan.nt@gmail.com', '1995-03-12',  15, 150300, '2026-11-01 09:00:00', '2026-11-01 09:00:00', 1),
+('TV002', N'Trần Quốc Bảo',  '0912000002', 'bao.tq@gmail.com', '1990-07-25',  41, 113000, '2026-11-05 15:30:00', '2026-11-05 15:30:00', 1),
+('TV003', N'Lê Minh Châu',   '0912000003', NULL,               '2001-11-02',  10,      0, '2026-11-16 12:00:00', '2026-11-16 12:00:00', 1),
+('TV004', N'Phạm Gia Huy',   '0912000004', 'huy.pg@gmail.com', '1998-11-17',  20,      0, '2026-11-17 09:00:00', '2026-11-17 09:00:00', 1),
+('TV005', N'Võ Thanh Tâm',   '0912000005', NULL,               NULL,           0,      0, '2026-11-03 10:00:00', '2026-11-03 10:00:00', 0);
+GO
+
+-- ---------- điền giá trị cột mới cho 7 phiếu CŨ (HD001 - HD007) ----------
+-- Chỉ cập nhật các cột MỚI; dữ liệu cũ (total, status, ...) giữ nguyên.
+-- Phiếu cũ không có khuyến mãi / hội viên => subtotal = total, discount = 0.
+UPDATE bills SET subtotal = total WHERE code IN ('HD001','HD002','HD003','HD004','HD005','HD006','HD007');
+UPDATE bills SET payment_method = 'CASH',     cash_received = 100000 WHERE code = 'HD001';
+UPDATE bills SET payment_method = 'TRANSFER'                         WHERE code = 'HD002';
+UPDATE bills SET payment_method = 'CARD'                             WHERE code = 'HD003';
+UPDATE bills SET payment_method = 'CASH',     cash_received = 100000 WHERE code = 'HD004';
+UPDATE bills SET payment_method = 'CASH',     cash_received = 100000 WHERE code = 'HD007';
+-- HD005 (CANCELLED) và HD006 (PENDING) chưa thanh toán => payment_method để NULL
+GO
+
+-- ---------- điền giá trị cột mới cho 14 dòng chi tiết CŨ ----------
+-- Mặc định đường 100%, đá vừa; sau đó chỉnh theo đúng cột note đã có.
+UPDATE bill_details SET sugar_level = 100, ice_level = 'NORMAL' WHERE id BETWEEN 1 AND 14;
+UPDATE bill_details SET sugar_level = 30   WHERE id IN (1, 7);   -- note: Ít đường
+UPDATE bill_details SET sugar_level = 50   WHERE id = 11;        -- note: Ít ngọt
+UPDATE bill_details SET ice_level   = 'MORE' WHERE id IN (2, 12);-- note: Nhiều đá
+UPDATE bill_details SET ice_level   = 'LESS' WHERE id = 4;       -- note: Ít đá
+UPDATE bill_details SET ice_level   = 'NONE' WHERE id = 14;      -- note: Không đá
+GO
+
+-- ---------- bills mới (HD008 - HD013): có hội viên, khuyến mãi, điểm, thanh toán ----------
+-- total = subtotal - discount_amount - points_used * point_value (1 điểm = 1.000đ)
+INSERT INTO bills (user_id, card_id, code, created_at, total, status, cancel_reason,
+                   subtotal, discount_amount, points_used, points_earned,
+                   payment_method, cash_received, member_id, promotion_id) VALUES
+-- HD008: TV001, GIAM10 (10% của 100.000 = 10.000), chuyển khoản, tích 9 điểm
+(2, 3, 'HD008', '2026-11-16 08:30:00',  90000, 'PAID',      NULL,
+ 100000, 10000,  0,  9, 'TRANSFER', NULL,   1, 1),
+-- HD009: TV002, GIAM15K, dùng 20 điểm (20.000đ), tiền mặt, tích 11 điểm
+(3, 4, 'HD009', '2026-11-16 10:00:00', 113000, 'PAID',      NULL,
+ 148000, 15000, 20, 11, 'CASH',     120000, 2, 2),
+-- HD010: TV001, GIAM10 (10% của 67.000 = 6.700), thẻ ngân hàng, tích 6 điểm
+(4, 1, 'HD010', '2026-11-17 14:20:00',  60300, 'PAID',      NULL,
+ 67000,   6700,  0,  6, 'CARD',     NULL,   1, 1),
+-- HD011: khách vãng lai, không khuyến mãi (dưới 50.000đ), tiền mặt
+(2, 2, 'HD011', '2026-11-17 16:00:00',  45000, 'PAID',      NULL,
+ 45000,      0,  0,  0, 'CASH',     50000,  NULL, NULL),
+-- HD012: TV003, chưa chốt (PENDING), đã áp GIAM10 (10% của 83.000 = 8.300)
+(3, 5, 'HD012', '2026-11-18 09:15:00',  74700, 'PENDING',   NULL,
+ 83000,   8300,  0,  0, NULL,       NULL,   3, 1),
+-- HD013: TV002, đã thanh toán rồi hủy => hoàn/thu hồi điểm trong point_transactions
+(4, 6, 'HD013', '2026-11-18 11:40:00',  89000, 'CANCELLED', N'Khách yêu cầu hủy sau khi thanh toán',
+ 114000, 15000, 10,  8, 'TRANSFER', NULL,   2, 2);
+GO
+
+-- ---------- bill_details mới (bắt đầu từ id = 15) ----------
+INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES
+-- HD008: 40000 + 35000 + 25000 = 100000
+(8,   7, 1, 40000, NULL,            70,  'NORMAL'),
+(8,   4, 1, 35000, N'Nhiều đá',     100, 'MORE'),
+(8,   2, 1, 25000, N'Ít đường',     30,  'NORMAL'),
+-- HD009: 2*45000 + 2*29000 = 148000
+(9,  12, 2, 45000, N'Thêm kem tươi',100, 'NORMAL'),
+(9,   3, 2, 29000, NULL,            50,  'LESS'),
+-- HD010: 35000 + 32000 = 67000
+(10, 10, 1, 35000, N'Không đường',  0,   'NORMAL'),
+(10,  5, 1, 32000, N'Ít đá',        70,  'LESS'),
+-- HD011: 20000 + 25000 = 45000
+(11,  1, 1, 20000, NULL,            0,   'NONE'),
+(11,  2, 1, 25000, NULL,            100, 'NORMAL'),
+-- HD012: 38000 + 45000 = 83000
+(12,  9, 1, 38000, NULL,            70,  'NORMAL'),
+(12, 13, 1, 45000, N'Ít ngọt',      50,  'NORMAL'),
+-- HD013: 3*38000 = 114000
+(13,  8, 3, 38000, NULL,            100, 'NORMAL');
+GO
+
+-- ---------- point_transactions ----------
+-- Tổng points theo từng hội viên phải khớp với cột members.points
+INSERT INTO point_transactions (member_id, bill_id, points, type, created_at, note) VALUES
+(2, NULL, 50,  'ADJUST',  '2026-11-15 18:00:00', N'Chuyển điểm tích lũy từ sổ ghi tay cũ'),
+(1, 8,     9,  'EARN',    '2026-11-16 08:35:00', N'Tích điểm hóa đơn HD008'),
+(2, 9,   -20,  'REDEEM',  '2026-11-16 10:05:00', N'Dùng 20 điểm cho hóa đơn HD009'),
+(2, 9,    11,  'EARN',    '2026-11-16 10:05:00', N'Tích điểm hóa đơn HD009'),
+(3, NULL, 10,  'ADJUST',  '2026-11-16 12:00:00', N'Tặng điểm chào mừng hội viên mới'),
+(4, NULL, 20,  'ADJUST',  '2026-11-17 09:00:00', N'Tặng điểm sinh nhật'),
+(1, 10,    6,  'EARN',    '2026-11-17 14:25:00', N'Tích điểm hóa đơn HD010'),
+(2, 13,    8,  'EARN',    '2026-11-18 11:45:00', N'Tích điểm hóa đơn HD013'),
+(2, 13,  -10,  'REDEEM',  '2026-11-18 11:45:00', N'Dùng 10 điểm cho hóa đơn HD013'),
+(2, 13,   10,  'REVERSE', '2026-11-18 12:30:00', N'Hoàn điểm đã dùng do hủy hóa đơn HD013'),
+(2, 13,   -8,  'REVERSE', '2026-11-18 12:30:00', N'Thu hồi điểm đã tích do hủy hóa đơn HD013');
+GO
+
+-- ---------- work_schedules ----------
+-- Chỉ phân công nhân viên đang hoạt động (user 2, 3, 4); user 5 đã bị khóa
+INSERT INTO work_schedules (work_date, shift_id, user_id) VALUES
+('2026-11-10', 1, 2), ('2026-11-11', 2, 3), ('2026-11-12', 1, 3),
+('2026-11-13', 2, 4), ('2026-11-14', 3, 4), ('2026-11-15', 1, 2),
+('2026-11-16', 1, 2), ('2026-11-16', 1, 3),
+('2026-11-17', 2, 4), ('2026-11-17', 2, 2),
+('2026-11-18', 1, 3), ('2026-11-18', 1, 4),
+('2026-11-30', 1, 2), ('2026-11-30', 2, 3), ('2026-11-30', 3, 4),
+('2026-12-01', 1, 3), ('2026-12-01', 2, 4), ('2026-12-01', 3, 2);
+GO
+
+/* =====================================================================
    PHẦN 3: KIỂM TRA DỮ LIỆU
    ===================================================================== */
 SELECT * FROM categories;
 SELECT * FROM drinks;
 SELECT * FROM users;
 SELECT * FROM cards;
+SELECT * FROM bills;
+SELECT * FROM bill_details;
+SELECT * FROM members;
+SELECT * FROM point_rules;
+SELECT * FROM promotions;
+SELECT * FROM shifts;
+SELECT * FROM point_transactions;
+SELECT * FROM work_schedules;
 SELECT * FROM bills;
 SELECT * FROM bill_details;
 
@@ -198,4 +467,32 @@ SELECT b.code, b.total AS total_bill, SUM(d.quantity * d.price) AS total_detail,
 FROM bills b
 JOIN bill_details d ON d.bill_id = b.id
 GROUP BY b.code, b.total;
+GO
+
+-- 1) subtotal của phiếu phải bằng tổng các dòng chi tiết (chênh lệch = 0)
+SELECT b.code, b.subtotal, SUM(d.quantity * d.price) AS total_detail,
+       b.subtotal - SUM(d.quantity * d.price) AS chenh_lech
+FROM bills b
+JOIN bill_details d ON d.bill_id = b.id
+GROUP BY b.code, b.subtotal;
+
+-- 2) total = subtotal - discount_amount - points_used * point_value (chênh lệch = 0)
+SELECT b.code, b.total,
+       b.subtotal - b.discount_amount - b.points_used * r.point_value AS total_tinh_lai,
+       b.total - (b.subtotal - b.discount_amount - b.points_used * r.point_value) AS chenh_lech
+FROM bills b CROSS JOIN point_rules r;
+
+-- 3) members.points phải bằng tổng points trong point_transactions (chênh lệch = 0)
+SELECT m.code, m.points AS points_hien_co, ISNULL(SUM(t.points), 0) AS tong_giao_dich,
+       m.points - ISNULL(SUM(t.points), 0) AS chenh_lech
+FROM members m
+LEFT JOIN point_transactions t ON t.member_id = m.id
+GROUP BY m.code, m.points;
+
+-- 4) members.total_spent phải bằng tổng total các hóa đơn PAID của hội viên (chênh lệch = 0)
+SELECT m.code, m.total_spent, ISNULL(SUM(b.total), 0) AS tong_hoa_don_paid,
+       m.total_spent - ISNULL(SUM(b.total), 0) AS chenh_lech
+FROM members m
+LEFT JOIN bills b ON b.member_id = m.id AND b.status = 'PAID'
+GROUP BY m.code, m.total_spent;
 GO
