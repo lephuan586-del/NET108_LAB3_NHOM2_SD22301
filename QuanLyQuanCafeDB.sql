@@ -1,9 +1,8 @@
 /* =====================================================================
    DỰ ÁN .NET 1 - LAB 3 - BÀI 1: TẠO CƠ SỞ DỮ LIỆU
    Hệ thống quản lý bán đồ uống - Nhóm 2 (DoMixiProject) - Lớp SD22301
-   CSDL: QuanLyQuanCafe (SQL Server)
-   Gồm 6 bảng theo ERD Level 2 của tài liệu giới thiệu dự án:
-   categories, drinks, users, cards, bills, bill_details
+   CSDL: QuanLyQuanCafeDB (SQL Server)
+   Gồm 12 bảng theo ERD Level 2 của tài liệu giới thiệu dự án:
    ===================================================================== */
 
 USE master;
@@ -12,8 +11,8 @@ GO
 -- Xóa CSDL cũ (nếu có) để chạy lại script từ đầu
 IF DB_ID(N'QuanLyQuanCafeDB') IS NOT NULL
 BEGIN
-    ALTER DATABASE QuanLyQuanCafe SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    DROP DATABASE QuanLyQuanCafe;
+    ALTER DATABASE QuanLyQuanCafeDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE QuanLyQuanCafeDB;
 END
 GO
 

@@ -14,6 +14,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         public int Quantity { get; set; }
         public int Price { get; set; }
         public string? Note { get; set; }
+        public int? SugarLevel { get; set; } // Chỉ nhận 0, 30, 50, 70, 100
+        public string? IceLevel { get; set; } // Chỉ nhận NONE / LESS / NORMAL / MORE
 
         /// <summary>
         /// Chuyển đổi dữ liệu từ DataRow sang đối tượng BillDetailDAL
@@ -27,7 +29,9 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 DrinkId = Convert.ToInt32(row["drink_id"]),
                 Quantity = Convert.ToInt32(row["quantity"]),
                 Price = Convert.ToInt32(row["price"]),
-                Note = row["note"] == DBNull.Value ? null : row["note"].ToString()
+                Note = row["note"] == DBNull.Value ? null : row["note"].ToString(),
+                SugarLevel = row["sugar_level"] == DBNull.Value ? null : Convert.ToInt32(row["sugar_level"]),
+                IceLevel = row["ice_level"] == DBNull.Value ? null : row["ice_level"].ToString()
             };
         }
 
@@ -36,7 +40,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static List<BillDetailDAL> GetAll()
         {
-            string sql = "SELECT id, bill_id, drink_id, quantity, price, note FROM bill_details";
+            string sql = "SELECT id, bill_id, drink_id, quantity, price, note, sugar_level, ice_level FROM bill_details";
             DataTable dt = DBUtil.queryDataTable(sql, null);
             List<BillDetailDAL> list = new List<BillDetailDAL>();
             foreach (DataRow row in dt.Rows)
@@ -51,7 +55,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static BillDetailDAL? GetById(int id)
         {
-            string sql = "SELECT id, bill_id, drink_id, quantity, price, note FROM bill_details WHERE id = @1";
+            string sql = "SELECT id, bill_id, drink_id, quantity, price, note, sugar_level, ice_level FROM bill_details WHERE id = @1";
             List<object> parameters = new List<object> { id };
             DataTable dt = DBUtil.queryDataTable(sql, parameters);
             if (dt.Rows.Count > 0)
@@ -66,14 +70,16 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public int Insert()
         {
-            string sql = "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note) VALUES (@1, @2, @3, @4, @5); SELECT SCOPE_IDENTITY();";
+            string sql = "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES (@1, @2, @3, @4, @5, @6, @7); SELECT SCOPE_IDENTITY();";
             List<object> parameters = new List<object>
             {
                 BillId,
                 DrinkId,
                 Quantity,
                 Price,
-                Note ?? (object)DBNull.Value
+                Note ?? (object)DBNull.Value,
+                SugarLevel ?? (object)DBNull.Value,
+                IceLevel ?? (object)DBNull.Value
             };
             object? result = DBUtil.executeScalar(sql, parameters);
             this.Id = result != null ? Convert.ToInt32(result) : 0;
@@ -85,7 +91,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public bool Update()
         {
-            string sql = "UPDATE bill_details SET bill_id = @1, drink_id = @2, quantity = @3, price = @4, note = @5 WHERE id = @6";
+            string sql = "UPDATE bill_details SET bill_id = @1, drink_id = @2, quantity = @3, price = @4, note = @5, sugar_level = @6, ice_level = @7 WHERE id = @8";
             List<object> parameters = new List<object>
             {
                 BillId,
@@ -93,6 +99,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 Quantity,
                 Price,
                 Note ?? (object)DBNull.Value,
+                SugarLevel ?? (object)DBNull.Value,
+                IceLevel ?? (object)DBNull.Value,
                 Id
             };
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
