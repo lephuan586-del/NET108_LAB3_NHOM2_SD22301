@@ -140,5 +140,61 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Tìm kiếm khuyến mãi theo mã/tên + lọc trạng thái
+        /// </summary>
+        public static List<PromotionDAL> Search(string? keyword, bool? active)
+        {
+            string sql = @"SELECT id, code, name, discount_type, discount_value, min_order, max_discount, start_date, end_date, active
+                FROM promotions
+                WHERE (@1 IS NULL OR code LIKE '%' + @1 + '%' OR name LIKE '%' + @1 + '%')
+                  AND (@2 IS NULL OR active = @2) ORDER BY id";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { (object?)keyword ?? DBNull.Value, active.HasValue ? active.Value : (object)DBNull.Value });
+            List<PromotionDAL> list = new List<PromotionDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return list;
+        }
+
+        /// <summary>
+        /// Kiểm tra mã khuyến mãi đã tồn tại (excludeId: bỏ qua KM đang sửa)
+        /// </summary>
+        public static bool ExistsCode(string code, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM promotions WHERE code = @1 AND id <> @2", new List<object> { code, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Đếm số hóa đơn đã dùng khuyến mãi này
+        /// </summary>
+        public static bool UsedInBills(int promotionId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM bills WHERE promotion_id = @1", new List<object> { promotionId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Chọn khuyến mãi tốt nhất cho đơn hàng: active, trong hạn, đủ min_order.
+        /// Trả về (promotion, discountAmount) hoặc null.
+        /// </summary>
+        public static (PromotionDAL Promo, int Discount)? GetBestForOrder(int subtotal)
+        {
+            string sql = "SELECT id, code, name, discount_type, discount_value, min_order, max_discount, start_date, end_date, active FROM promotions WHERE active = 1 AND start_date <= GETDATE() AND end_date >= GETDATE() AND min_order <= @1";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { subtotal });
+            (PromotionDAL?, int) best = (null, 0);
+            foreach (DataRow row in dt.Rows)
+            {
+                var p = MapRow(row);
+                int d = p.DiscountType == "PERCENT"
+                    ? subtotal * p.DiscountValue / 100
+                    : p.DiscountValue;
+                if (p.DiscountType == "PERCENT" && p.MaxDiscount.HasValue && d > p.MaxDiscount.Value) d = p.MaxDiscount.Value;
+                if (d > best.Item2) best = (p, d);
+            }
+            if (best.Item1 == null || best.Item2 <= 0) return null;
+            int discount = Math.Min(best.Item2, subtotal);
+            return (best.Item1, discount);
+        }
     }
 }

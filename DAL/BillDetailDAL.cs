@@ -143,7 +143,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static List<BillDetailInfo> GetInfoByBillId(int billId)
         {
-            string sql = "SELECT d.drink_id, dr.name AS drink_name, d.quantity, d.price, d.note FROM bill_details d JOIN drinks dr ON dr.id = d.drink_id WHERE d.bill_id = @1";
+            string sql = "SELECT d.drink_id, dr.name AS drink_name, d.quantity, d.price, d.note, d.sugar_level, d.ice_level FROM bill_details d JOIN drinks dr ON dr.id = d.drink_id WHERE d.bill_id = @1";
             DataTable dt = DBUtil.queryDataTable(sql, new List<object> { billId });
             List<BillDetailInfo> list = new List<BillDetailInfo>();
             foreach (DataRow row in dt.Rows)
@@ -154,7 +154,9 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                     DrinkName = row["drink_name"].ToString(),
                     Quantity = Convert.ToInt32(row["quantity"]),
                     Price = Convert.ToInt32(row["price"]),
-                    Note = row["note"] == DBNull.Value ? null : row["note"].ToString()
+                    Note = row["note"] == DBNull.Value ? null : row["note"].ToString(),
+                    SugarLevel = row["sugar_level"] == DBNull.Value ? null : Convert.ToInt32(row["sugar_level"]),
+                    IceLevel = row["ice_level"] == DBNull.Value ? null : row["ice_level"].ToString()
                 });
             }
             return list;
@@ -171,6 +173,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         public int Quantity { get; set; }
         public int Price { get; set; }
         public string? Note { get; set; }
+        public int? SugarLevel { get; set; }
+        public string? IceLevel { get; set; }
         public int LineTotal => Quantity * Price;
     }
 }

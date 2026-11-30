@@ -105,5 +105,32 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Kiểm tra tên ca đã tồn tại (excludeId: bỏ qua ca đang sửa)
+        /// </summary>
+        public static bool ExistsName(string name, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM shifts WHERE name = @1 AND id <> @2", new List<object> { name, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Đếm số phân công đang dùng ca này
+        /// </summary>
+        public static int CountSchedules(int shiftId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM work_schedules WHERE shift_id = @1", new List<object> { shiftId });
+            return Convert.ToInt32(r);
+        }
+
+        /// <summary>
+        /// Bật/tắt ca (instance)
+        /// </summary>
+        public bool ToggleActive()
+        {
+            Active = !Active;
+            return Update();
+        }
     }
 }

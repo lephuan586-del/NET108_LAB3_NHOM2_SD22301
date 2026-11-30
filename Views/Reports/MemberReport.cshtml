@@ -1,0 +1,57 @@
+@{
+    ViewData["Title"] = "Báo cáo hội viên";
+    var d = ViewBag.Data as (int NewMembers, int MemberRevenue, int WalkInRevenue, int PointsEarned, int PointsUsed, List<(string Name, string Code, int Spent)> TopMembers)?;
+}
+<h4>Báo cáo hội viên</h4>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto"><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto align-self-end">
+        <button class="btn btn-primary">Xem</button>
+        <a class="btn btn-success" href="/Reports/MemberReportCsv?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")">Xuất CSV</a>
+    </div>
+</form>
+
+@if (d != null)
+{
+    <div class="row mb-3">
+        <div class="col-md-3"><div class="card text-center p-3"><h6>Hội viên mới</h6><h4>@d.Value.NewMembers</h4></div></div>
+        <div class="col-md-3"><div class="card text-center p-3"><h6>DT hội viên</h6><h4>@d.Value.MemberRevenue.ToString("N0")đ</h4></div></div>
+        <div class="col-md-3"><div class="card text-center p-3"><h6>DT khách vãng lai</h6><h4>@d.Value.WalkInRevenue.ToString("N0")đ</h4></div></div>
+        <div class="col-md-3"><div class="card text-center p-3"><h6>Điểm cấp / đã dùng</h6><h4>@d.Value.PointsEarned / @d.Value.PointsUsed</h4></div></div>
+    </div>
+    <h5>Top 5 hội viên chi tiêu nhiều</h5>
+    <table class="table table-sm table-striped" style="max-width:600px">
+        <thead><tr><th>Họ tên</th><th>Mã</th><th>Chi tiêu</th></tr></thead>
+        <tbody>
+            @foreach (var t in d.Value.TopMembers)
+            {
+                <tr><td>@t.Name</td><td>@t.Code</td><td>@t.Spent.ToString("N0")đ</td></tr>
+            }
+        </tbody>
+    </table>
+    <canvas id="memberChart" height="80"></canvas>
+}
+else
+{
+    <div class="alert alert-info">Không có dữ liệu</div>
+}
+
+@section Scripts {
+    @if (d != null)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            new Chart(document.getElementById('memberChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['DT hội viên', 'DT khách vãng lai', 'Điểm cấp', 'Điểm đã dùng'],
+                    datasets: [{
+                        data: [@d.Value.MemberRevenue, @d.Value.WalkInRevenue, @d.Value.PointsEarned, @d.Value.PointsUsed],
+                        backgroundColor: ['#0d6efd', '#6c757d', '#198754', '#dc3545']
+                    }]
+                }
+            });
+        </script>
+    }
+}

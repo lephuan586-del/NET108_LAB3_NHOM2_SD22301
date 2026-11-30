@@ -1,0 +1,58 @@
+@model NET108_LAB3_NHOM2_SD22301.Models.PromotionFormViewModel
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm khuyến mãi" : "Sửa khuyến mãi";
+    bool isEdit = Model.Id != 0;
+}
+<h4>@ViewData["Title"]</h4>
+<form method="post" action="@(isEdit ? $"/Promotions/Edit/{Model.Id}" : "/Promotions/Create")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Code" class="form-label"></label>
+            <input asp-for="Code" class="form-control" />
+            <span asp-validation-for="Code" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="DiscountType" class="form-label"></label>
+            <select asp-for="DiscountType" class="form-select">
+                <option value="PERCENT">Phần trăm (%)</option>
+                <option value="AMOUNT">Số tiền (đ)</option>
+            </select>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="DiscountValue" class="form-label"></label>
+            <input asp-for="DiscountValue" type="number" class="form-control" />
+            <span asp-validation-for="DiscountValue" class="text-danger"></span>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="MinOrder" class="form-label">Giá trị tối thiểu (đ)</label>
+            <input asp-for="MinOrder" type="number" class="form-control" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="MaxDiscount" class="form-label">Giảm tối đa (đ, chỉ %)</label>
+            <input asp-for="MaxDiscount" type="number" class="form-control" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="StartDate" class="form-label"></label>
+            <input asp-for="StartDate" type="datetime-local" class="form-control" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="EndDate" class="form-label"></label>
+            <input asp-for="EndDate" type="datetime-local" class="form-control" />
+            <span asp-validation-for="EndDate" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Active" class="form-check-input" />
+        <label asp-for="Active" class="form-check-label">Đang áp dụng</label>
+    </div>
+    <button class="btn btn-primary">Lưu</button>
+    <a href="/Promotions/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

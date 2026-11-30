@@ -1,0 +1,249 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NET108_LAB3_NHOM2_SD22301.DAL;
+using NET108_LAB3_NHOM2_SD22301.Models;
+using NET108_LAB3_NHOM2_SD22301.Utils;
+
+namespace NET108_LAB3_NHOM2_SD22301.Controllers
+{
+    public class MembersController : Controller
+    {
+        private const int PageSize = 10;
+        private readonly MemberDAL _memberDal;
+
+        public MembersController(MemberDAL memberDal)
+        {
+            _memberDal = memberDal;
+        }
+
+        // UC14: tra cứu hội viên (SĐT hoặc mã HV)
+        [HttpGet]
+        [Authorize]
+        public IActionResult Lookup(string? key)
+        {
+            ViewBag.Key = key;
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                var m = FindMember(key.Trim());
+                ViewBag.Member = m;
+                ViewBag.Error = m == null ? "Không tìm thấy hội viên" : null;
+            }
+            return View();
+        }
+
+        // UC14: endpoint JSON dùng cho trang tạo phiếu
+        [HttpGet]
+        [Authorize]
+        public IActionResult LookupJson(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                return Json(new { ok = false, message = "Vui lòng nhập SĐT hoặc mã hội viên" });
+            var m = FindMember(key.Trim());
+            if (m == null)
+                return Json(new { ok = false, message = "Không tìm thấy hội viên" });
+            if (!m.Active)
+                return Json(new { ok = false, locked = true, message = "Hội viên đã bị khóa, không thể gắn vào phiếu" });
+            return Json(new
+            {
+                ok = true,
+                member = new { m.Id, m.Code, m.FullName, m.Phone, m.Points }
+            });
+        }
+
+        private static MemberDAL? FindMember(string key)
+        {
+            // SĐT: 10 chữ số; còn lại coi là mã HV
+            if (System.Text.RegularExpressions.Regex.IsMatch(key, @"^\d{10}$"))
+                return MemberDAL.GetByPhone(key);
+            return MemberDAL.GetByCode(key.ToUpper());
+        }
+
+        // UC15: đăng ký hội viên
+        [HttpGet]
+        [Authorize]
+        public IActionResult Register() => View(new MemberRegisterViewModel());
+
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public IActionResult Register(MemberRegisterViewModel model)
+        {
+            if (!ModelState.IsValid) return View(model);
+            if (MemberDAL.ExistsPhone(model.Phone.Trim()))
+            {
+                ModelState.AddModelError("Phone", "Số điện thoại đã được đăng ký");
+                return View(model);
+            }
+            var m = new MemberDAL
+            {
+                Code = MemberDAL.NextCode(),
+                FullName = model.FullName.Trim(),
+                Phone = model.Phone.Trim(),
+                Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim(),
+                Birthday = model.Birthday,
+                Points = 0,
+                TotalSpent = 0,
+                JoinedAt = DateTime.Now,
+                ConsentAt = DateTime.Now,
+                Active = true
+            };
+            m.Insert();
+            TempData["Msg"] = $"Đăng ký thành công, mã hội viên: {m.Code}";
+            return RedirectToAction(nameof(Lookup), new { key = m.Phone });
+        }
+
+        // UC16: sửa thông tin hội viên
+        [HttpGet]
+        [Authorize]
+        public IActionResult Edit(int id)
+        {
+            var m = MemberDAL.GetById(id);
+            if (m == null) return NotFound();
+            if (m.FullName == "Hội viên đã ẩn danh")
+            {
+                TempData["Error"] = "Không thể sửa hội viên đã ẩn danh";
+                return RedirectToAction(nameof(Lookup));
+            }
+            return View(new MemberEditViewModel
+            {
+                Id = m.Id, FullName = m.FullName ?? "", Phone = m.Phone ?? "",
+                Email = m.Email, Birthday = m.Birthday
+            });
+        }
+
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public IActionResult Edit(MemberEditViewModel model)
+        {
+            var m = MemberDAL.GetById(model.Id);
+            if (m == null) return NotFound();
+            if (m.FullName == "Hội viên đã ẩn danh")
+            {
+                TempData["Error"] = "Không thể sửa hội viên đã ẩn danh";
+                return RedirectToAction(nameof(Lookup));
+            }
+            if (!ModelState.IsValid) return View(model);
+            if (MemberDAL.ExistsPhone(model.Phone.Trim(), model.Id))
+            {
+                ModelState.AddModelError("Phone", "Số điện thoại đã được hội viên khác sử dụng");
+                return View(model);
+            }
+            m.FullName = model.FullName.Trim();
+            m.Phone = model.Phone.Trim();
+            m.Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+            m.Birthday = model.Birthday;
+            m.Update();
+            TempData["Msg"] = "Cập nhật hội viên thành công";
+            return RedirectToAction(nameof(Lookup), new { key = m.Phone });
+        }
+
+        // UC17: lịch sử hóa đơn + biến động điểm
+        [HttpGet]
+        [Authorize]
+        public IActionResult History(int id, DateTime? from, DateTime? to)
+        {
+            var m = MemberDAL.GetById(id);
+            if (m == null) return NotFound();
+            if (from.HasValue && to.HasValue && from > to)
+            {
+                TempData["Error"] = "Từ ngày không được lớn hơn đến ngày";
+                return RedirectToAction(nameof(Lookup), new { key = m.Phone });
+            }
+            ViewBag.Member = m;
+            ViewBag.From = from; ViewBag.To = to;
+            ViewBag.Bills = BillDAL.Search(from, to, null, null, null, null, null, false, id);
+            var txs = PointTransactionDAL.GetByMemberId(id);
+            ViewBag.Transactions = txs
+                .Where(t => (!from.HasValue || t.CreatedAt >= from.Value) && (!to.HasValue || t.CreatedAt < to.Value.AddDays(1)))
+                .OrderByDescending(t => t.CreatedAt).ToList();
+            return View();
+        }
+
+        // UC17: xem chi tiết hóa đơn chỉ đọc (nhân viên cũng xem được)
+        [HttpGet]
+        [Authorize]
+        public IActionResult BillDetails(int billId)
+        {
+            var bill = BillDAL.GetById(billId);
+            if (bill == null) return NotFound();
+            ViewBag.Items = BillDetailDAL.GetInfoByBillId(billId);
+            ViewBag.StaffName = UserDAL.GetById(bill.UserId)?.FullName;
+            return View(bill);
+        }
+
+        // UC18: quản lý danh sách hội viên
+        [HttpGet]
+        [Authorize(Policy = "ManagerOnly")]
+        public IActionResult Index(string? keyword, bool? active, int page = 1)
+        {
+            var (items, total) = MemberDAL.Search(keyword, active, page, PageSize);
+            ViewBag.Keyword = keyword; ViewBag.Active = active;
+            ViewBag.Page = page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize);
+            return View(items);
+        }
+
+        // UC18: khóa/mở khóa
+        [HttpPost]
+        [Authorize(Policy = "ManagerOnly")]
+        [ValidateAntiForgeryToken]
+        public IActionResult ToggleActive(int id)
+        {
+            var m = MemberDAL.GetById(id);
+            if (m == null) return NotFound();
+            m.Active = !m.Active;
+            m.Update();
+            TempData["Msg"] = m.Active ? "Đã mở khóa hội viên" : "Đã khóa hội viên";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // UC18: điều chỉnh điểm (bắt buộc lý do, không để <0)
+        [HttpPost]
+        [Authorize(Policy = "ManagerOnly")]
+        [ValidateAntiForgeryToken]
+        public IActionResult AdjustPoints(PointAdjustViewModel model)
+        {
+            var m = MemberDAL.GetById(model.MemberId);
+            if (m == null) return NotFound();
+            if (model.Points == 0 || string.IsNullOrWhiteSpace(model.Reason))
+            {
+                TempData["Error"] = "Số điểm phải khác 0 và phải nhập lý do";
+                return RedirectToAction(nameof(Index));
+            }
+            if (MemberDAL.AddPoints(m.Id, model.Points) == 0)
+            {
+                TempData["Error"] = "Điểm không đủ để trừ";
+                return RedirectToAction(nameof(Index));
+            }
+            new PointTransactionDAL
+            {
+                MemberId = m.Id,
+                BillId = null,
+                Points = model.Points,
+                Type = "ADJUST",
+                CreatedAt = DateTime.Now,
+                Note = model.Reason.Trim()
+            }.Insert();
+            TempData["Msg"] = "Điều chỉnh điểm thành công";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // UC18: ẩn danh hóa (xác nhận bắt buộc, không khôi phục)
+        [HttpPost]
+        [Authorize(Policy = "ManagerOnly")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Anonymize(int id, bool confirm)
+        {
+            var m = MemberDAL.GetById(id);
+            if (m == null) return NotFound();
+            if (!confirm)
+            {
+                TempData["Error"] = "Cần xác nhận ẩn danh hóa";
+                return RedirectToAction(nameof(Index));
+            }
+            MemberDAL.Anonymize(id);
+            TempData["Msg"] = "Đã ẩn danh hóa hội viên";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}

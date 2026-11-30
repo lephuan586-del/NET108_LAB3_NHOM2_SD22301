@@ -76,6 +76,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public int DrinkId { get; set; }
         public int Quantity { get; set; }
         public string? Note { get; set; }
+        public int? SugarLevel { get; set; }
+        public string? IceLevel { get; set; }
     }
 
     public class CreateBillRequest
@@ -83,6 +85,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public List<BillItemInput> Items { get; set; } = new();
         public int? CardId { get; set; }
         public bool PayNow { get; set; } // true = thanh toán luôn (PAID), false = lưu PENDING
+        public int? MemberId { get; set; } // hội viên gắn vào phiếu
+        public int PointsUsed { get; set; } // số điểm dùng (0 = không dùng)
+        public string? PaymentMethod { get; set; } // CASH / TRANSFER / CARD (khi PayNow)
+        public int? CashReceived { get; set; } // tiền khách đưa (tiền mặt)
+        public bool ConfirmReceived { get; set; } // xác nhận đã nhận tiền (TRANSFER/CARD)
     }
 
     // --- Quản lý nhân viên ---
@@ -152,5 +159,120 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         [Required(ErrorMessage = "Vui lòng nhập lý do điều chỉnh")]
         public string Reason { get; set; } = "";
         public string? PaymentMethod { get; set; }
+    }
+
+    // --- Hội viên ---
+    public class MemberRegisterViewModel
+    {
+        [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        public string FullName { get; set; } = "";
+
+        [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
+        public string Phone { get; set; } = "";
+
+        [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+        public string? Email { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? Birthday { get; set; }
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Khách phải đồng ý lưu thông tin")]
+        public bool Consent { get; set; }
+    }
+
+    public class MemberEditViewModel
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        public string FullName { get; set; } = "";
+
+        [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
+        public string Phone { get; set; } = "";
+
+        [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+        public string? Email { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? Birthday { get; set; }
+    }
+
+    public class PointAdjustViewModel
+    {
+        public int MemberId { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập số điểm (+/-)")]
+        public int Points { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập lý do")]
+        public string Reason { get; set; } = "";
+    }
+
+    // --- Khuyến mãi ---
+    public class PromotionFormViewModel
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập mã khuyến mãi")]
+        public string Code { get; set; } = "";
+
+        [Required(ErrorMessage = "Vui lòng nhập tên khuyến mãi")]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Vui lòng chọn loại giảm")]
+        public string DiscountType { get; set; } = "PERCENT"; // PERCENT / AMOUNT
+
+        [Range(1, int.MaxValue, ErrorMessage = "Mức giảm phải lớn hơn 0")]
+        public int DiscountValue { get; set; }
+
+        [Range(0, int.MaxValue)]
+        public int MinOrder { get; set; }
+
+        [Range(1, int.MaxValue)]
+        public int? MaxDiscount { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng chọn ngày bắt đầu")]
+        [DataType(DataType.DateTime)]
+        public DateTime StartDate { get; set; } = DateTime.Today;
+
+        [Required(ErrorMessage = "Vui lòng chọn ngày kết thúc")]
+        [DataType(DataType.DateTime)]
+        public DateTime EndDate { get; set; } = DateTime.Today.AddDays(30);
+
+        public bool Active { get; set; } = true;
+    }
+
+    // --- Ca làm việc ---
+    public class ShiftFormViewModel
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập tên ca")]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Vui lòng nhập giờ bắt đầu")]
+        [DataType(DataType.Time)]
+        public TimeSpan StartTime { get; set; }
+
+        [Required(ErrorMessage = "Vui lòng nhập giờ kết thúc")]
+        [DataType(DataType.Time)]
+        public TimeSpan EndTime { get; set; }
+
+        public bool Active { get; set; } = true;
+    }
+
+    public class ScheduleAssignViewModel
+    {
+        [Required(ErrorMessage = "Vui lòng chọn ngày")]
+        [DataType(DataType.Date)]
+        public DateTime WorkDate { get; set; } = DateTime.Today;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn ca")]
+        public int ShiftId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn nhân viên")]
+        public int UserId { get; set; }
     }
 }

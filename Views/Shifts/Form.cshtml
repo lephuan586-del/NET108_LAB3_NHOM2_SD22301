@@ -1,0 +1,33 @@
+@model NET108_LAB3_NHOM2_SD22301.Models.ShiftFormViewModel
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm ca" : "Sửa ca";
+    bool isEdit = Model.Id != 0;
+}
+<h4>@ViewData["Title"]</h4>
+<form method="post" action="@(isEdit ? $"/Shifts/Edit/{Model.Id}" : "/Shifts/Create")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="StartTime" class="form-label"></label>
+            <input asp-for="StartTime" type="time" class="form-control" />
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="EndTime" class="form-label"></label>
+            <input asp-for="EndTime" type="time" class="form-control" />
+            <span asp-validation-for="EndTime" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Active" class="form-check-input" />
+        <label asp-for="Active" class="form-check-label">Đang dùng</label>
+    </div>
+    <button class="btn btn-primary">Lưu</button>
+    <a href="/Shifts/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

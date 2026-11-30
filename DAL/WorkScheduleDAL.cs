@@ -12,6 +12,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         public DateTime WorkDate { get; set; } // Cột DATE
         public int ShiftId { get; set; }
         public int UserId { get; set; }
+        public string? ShiftName { get; set; } // khi join shifts
+        public string? UserName { get; set; } // khi join users
 
         /// <summary>
         /// Chuyển đổi dữ liệu từ DataRow sang đối tượng WorkScheduleDAL
@@ -116,6 +118,44 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             List<object> parameters = new List<object> { id };
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
+        }
+
+        /// <summary>
+        /// Kiểm tra trùng phân công cùng ngày + ca + nhân viên
+        /// </summary>
+        public static bool Exists(DateTime date, int shiftId, int userId, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM work_schedules WHERE work_date = @1 AND shift_id = @2 AND user_id = @3 AND id <> @4",
+                new List<object> { date, shiftId, userId, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Tìm phân công theo ngày/nhân viên, kèm tên ca và tên nhân viên
+        /// </summary>
+        public static List<WorkScheduleDAL> Search(DateTime? date, int? userId)
+        {
+            string sql = @"SELECT w.id, w.work_date, w.shift_id, w.user_id, s.name AS shift_name, u.full_name AS user_name
+                FROM work_schedules w
+                JOIN shifts s ON s.id = w.shift_id
+                JOIN users u ON u.id = w.user_id
+                WHERE (@1 IS NULL OR w.work_date = @1) AND (@2 IS NULL OR w.user_id = @2)
+                ORDER BY w.work_date, w.shift_id, u.full_name";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { (object?)date ?? DBNull.Value, (object?)userId ?? DBNull.Value });
+            List<WorkScheduleDAL> list = new List<WorkScheduleDAL>();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(new WorkScheduleDAL
+                {
+                    Id = Convert.ToInt32(row["id"]),
+                    WorkDate = Convert.ToDateTime(row["work_date"]),
+                    ShiftId = Convert.ToInt32(row["shift_id"]),
+                    UserId = Convert.ToInt32(row["user_id"]),
+                    ShiftName = row["shift_name"].ToString(),
+                    UserName = row["user_name"].ToString()
+                });
+            }
+            return list;
         }
     }
 }

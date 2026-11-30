@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using NET108_LAB3_NHOM2_SD22301.Utils;
 
 namespace NET108_LAB3_NHOM2_SD22301.DAL
@@ -169,7 +170,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// Tìm kiếm hóa đơn (dùng chung cho "Hóa đơn của tôi" và admin).
         /// userId: lọc theo nhân viên lập (null = tất cả); chỉPaid: chỉ lấy PAID.
         /// </summary>
-        public static List<BillDAL> Search(DateTime? from, DateTime? to, int? userId, int? minTotal, int? maxTotal, string? status, string? code, bool onlyPaid = false)
+        public static List<BillDAL> Search(DateTime? from, DateTime? to, int? userId, int? minTotal, int? maxTotal, string? status, string? code, bool onlyPaid = false, int? memberId = null)
         {
             string sql = @"SELECT b.id, b.user_id, b.card_id, b.code, b.created_at, b.total, b.status, b.cancel_reason,
                 b.subtotal, b.discount_amount, b.points_used, b.points_earned, b.payment_method, b.cash_received, b.member_id, b.promotion_id,
@@ -185,6 +186,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                   AND (@6 IS NULL OR b.status = @6)
                   AND (@7 IS NULL OR b.code LIKE '%' + @7 + '%')
                   AND (@8 = 0 OR b.status = 'PAID')
+                  AND (@9 IS NULL OR b.member_id = @9)
                 ORDER BY b.created_at DESC, b.id DESC";
             List<object> ps = new List<object>
             {
@@ -195,7 +197,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 (object?)maxTotal ?? DBNull.Value,
                 (object?)status ?? DBNull.Value,
                 (object?)code ?? DBNull.Value,
-                onlyPaid ? 1 : 0
+                onlyPaid ? 1 : 0,
+                (object?)memberId ?? DBNull.Value
             };
             DataTable dt = DBUtil.queryDataTable(sql, ps);
             List<BillDAL> list = new List<BillDAL>();
@@ -237,12 +240,13 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                         {
                             d.BillId = bill.Id;
                             using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
-                                "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note) VALUES (@1,@2,@3,@4,@5)", conn, tx))
+                                "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES (@1,@2,@3,@4,@5,@6,@7)", conn, tx))
                             {
-                                DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value });
+                                DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value, d.SugarLevel ?? (object)DBNull.Value, d.IceLevel ?? (object)DBNull.Value });
                                 cmd.ExecuteNonQuery();
                             }
                         }
+                        if (bill.Status == "PAID") ApplyPointsPaid(conn, tx, bill);
                         tx.Commit();
                         return bill.Id;
                     }
@@ -282,9 +286,9 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                         {
                             d.BillId = bill.Id;
                             using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
-                                "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note) VALUES (@1,@2,@3,@4,@5)", conn, tx))
+                                "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES (@1,@2,@3,@4,@5,@6,@7)", conn, tx))
                             {
-                                DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value });
+                                DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value, d.SugarLevel ?? (object)DBNull.Value, d.IceLevel ?? (object)DBNull.Value });
                                 cmd.ExecuteNonQuery();
                             }
                         }
@@ -299,6 +303,180 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 }
             }
         }
+
+        /// <summary>
+        /// Thanh toán phiếu PENDING -> PAID trong 1 transaction (kèm trừ/cộng điểm hội viên)
+        /// Trả về: true = OK, false = lỗi trạng thái, "POINTS" = điểm không đủ
+        /// </summary>
+        public static string CompletePayment(int billId, string paymentMethod, int? cashReceived)
+        {
+            using (var conn = new SqlConnection(DBUtil.connString))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        var bill = LoadInTx(conn, tx, billId);
+                        if (bill == null || bill.Status != "PENDING") { tx.Rollback(); return "STATUS"; }
+                        if (bill.MemberId.HasValue)
+                        {
+                            string? err = ApplyPointsPaidWithCheck(conn, tx, bill);
+                            if (err != null) { tx.Rollback(); return err; }
+                        }
+                        using (var cmd = new SqlCommand("UPDATE bills SET status='PAID', payment_method=@1, cash_received=@2, points_earned=@3 WHERE id=@4", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object> { paymentMethod, (object?)cashReceived ?? DBNull.Value, bill.PointsEarned, billId });
+                            cmd.ExecuteNonQuery();
+                        }
+                        tx.Commit();
+                        return "OK";
+                    }
+                    catch { tx.Rollback(); return "ERROR"; }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Hủy phiếu + hoàn/thu hồi điểm hội viên trong 1 transaction
+        /// </summary>
+        public static bool CancelWithPoints(int billId, string reason)
+        {
+            using (var conn = new SqlConnection(DBUtil.connString))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        var bill = LoadInTx(conn, tx, billId);
+                        if (bill == null || bill.Status == "CANCELLED") { tx.Rollback(); return false; }
+                        if (bill.MemberId.HasValue && bill.Status == "PAID")
+                        {
+                            // Hoàn điểm đã dùng (+), thu hồi điểm đã cộng (-, không để <0)
+                            int refund = bill.PointsUsed;
+                            int clawback = Math.Min(bill.PointsEarned, bill.MemberPoints + refund);
+                            if (refund > 0)
+                                InsertPointTx(conn, tx, bill.MemberId.Value, billId, refund, "REVERSE", $"Hoàn điểm đã dùng do hủy hóa đơn {bill.Code}");
+                            if (clawback > 0)
+                                InsertPointTx(conn, tx, bill.MemberId.Value, billId, -clawback, "REVERSE", $"Thu hồi điểm đã tích do hủy hóa đơn {bill.Code}");
+                            using (var cmd = new SqlCommand("UPDATE members SET points = points + @1, total_spent = CASE WHEN total_spent - @2 < 0 THEN 0 ELSE total_spent - @2 END WHERE id = @3", conn, tx))
+                            {
+                                DBUtil.AddParameters(cmd, new List<object> { refund - clawback, bill.Total, bill.MemberId.Value });
+                                cmd.ExecuteNonQuery();
+                            }
+                        }
+                        using (var cmd = new SqlCommand("UPDATE bills SET status='CANCELLED', cancel_reason=@1 WHERE id=@2", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object> { reason, billId });
+                            cmd.ExecuteNonQuery();
+                        }
+                        tx.Commit();
+                        return true;
+                    }
+                    catch { tx.Rollback(); return false; }
+                }
+            }
+        }
+
+        private static BillDAL? LoadInTx(SqlConnection conn, SqlTransaction tx, int billId)
+        {
+            using (var cmd = new SqlCommand("SELECT id, user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id FROM bills WHERE id=@1", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@1", billId);
+                BillDAL? b = null;
+                int? memberId = null;
+                using (var r = cmd.ExecuteReader())
+                {
+                    if (!r.Read()) return null;
+                    memberId = r["member_id"] == DBNull.Value ? null : Convert.ToInt32(r["member_id"]);
+                    b = new BillDAL
+                    {
+                        Id = Convert.ToInt32(r["id"]), UserId = Convert.ToInt32(r["user_id"]),
+                        CardId = r["card_id"] == DBNull.Value ? null : Convert.ToInt32(r["card_id"]),
+                        Code = r["code"].ToString(), CreatedAt = Convert.ToDateTime(r["created_at"]),
+                        Total = Convert.ToInt32(r["total"]), Status = r["status"].ToString(),
+                        Subtotal = Convert.ToInt32(r["subtotal"]), DiscountAmount = Convert.ToInt32(r["discount_amount"]),
+                        PointsUsed = Convert.ToInt32(r["points_used"]), PointsEarned = Convert.ToInt32(r["points_earned"]),
+                        MemberId = memberId
+                    };
+                }
+                if (memberId.HasValue)
+                {
+                    using (var cmd2 = new SqlCommand("SELECT points FROM members WHERE id=@1", conn, tx))
+                    {
+                        cmd2.Parameters.AddWithValue("@1", memberId.Value);
+                        b!.MemberPoints = Convert.ToInt32(cmd2.ExecuteScalar());
+                    }
+                }
+                return b;
+            }
+        }
+
+        private static void InsertPointTx(SqlConnection conn, SqlTransaction tx, int memberId, int billId, int points, string type, string note)
+        {
+            using (var cmd = new SqlCommand("INSERT INTO point_transactions (member_id, bill_id, points, type, note) VALUES (@1,@2,@3,@4,@5)", conn, tx))
+            {
+                DBUtil.AddParameters(cmd, new List<object> { memberId, billId, points, type, note });
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Trừ điểm đã dùng + cộng điểm tích lũy khi phiếu chuyển PAID (trong transaction có sẵn)
+        /// Trả về null nếu OK, "POINTS" nếu điểm không đủ, "MEMBER" nếu hội viên lỗi
+        /// </summary>
+        private static string? ApplyPointsPaidWithCheck(SqlConnection conn, SqlTransaction tx, BillDAL bill)
+        {
+            // đọc rule hiện hành
+            int spendPerPoint = 10000, pointValue = 1000;
+            using (var cmd = new SqlCommand("SELECT TOP 1 spend_per_point, point_value FROM point_rules ORDER BY id", conn, tx))
+            using (var r = cmd.ExecuteReader())
+            {
+                if (r.Read()) { spendPerPoint = Convert.ToInt32(r["spend_per_point"]); pointValue = Convert.ToInt32(r["point_value"]); }
+            }
+            // kiểm tra hội viên active
+            using (var cmd = new SqlCommand("SELECT active FROM members WHERE id=@1", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@1", bill.MemberId!.Value);
+                object? act = cmd.ExecuteScalar();
+                if (act == null || act == DBNull.Value || !Convert.ToBoolean(act)) return "MEMBER";
+            }
+            int earned = bill.Total / spendPerPoint;
+            bill.PointsEarned = earned;
+            // trừ điểm đã dùng (không để âm) + cộng điểm mới + cộng total_spent trong 1 lệnh
+            using (var cmd = new SqlCommand("UPDATE members SET points = points - @1 + @2, total_spent = total_spent + @3 WHERE id = @4 AND points >= @1", conn, tx))
+            {
+                DBUtil.AddParameters(cmd, new List<object> { bill.PointsUsed, earned, bill.Total, bill.MemberId.Value });
+                if (cmd.ExecuteNonQuery() == 0) return "POINTS";
+            }
+            if (bill.PointsUsed > 0)
+                InsertPointTx(conn, tx, bill.MemberId.Value, bill.Id, -bill.PointsUsed, "REDEEM", $"Dùng {bill.PointsUsed} điểm cho hóa đơn {bill.Code}");
+            if (earned > 0)
+                InsertPointTx(conn, tx, bill.MemberId.Value, bill.Id, earned, "EARN", $"Tích điểm hóa đơn {bill.Code}");
+            return null;
+        }
+
+        /// <summary>
+        /// Wrapper cho CreateWithDetails: áp điểm khi PAID (bill đã insert trong tx)
+        /// </summary>
+        private static void ApplyPointsPaid(SqlConnection conn, SqlTransaction tx, BillDAL bill)
+        {
+            if (!bill.MemberId.HasValue) return;
+            string? err = ApplyPointsPaidWithCheck(conn, tx, bill);
+            if (err != null) throw new InvalidOperationException(err);
+            // cập nhật lại points_earned trên bills
+            using (var cmd = new SqlCommand("UPDATE bills SET points_earned=@1 WHERE id=@2", conn, tx))
+            {
+                DBUtil.AddParameters(cmd, new List<object> { bill.PointsEarned, bill.Id });
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
+        /// Điểm hiện tại của hội viên (đọc ngoài transaction)
+        /// </summary>
+        public int MemberPoints { get; set; }
 
         /// <summary>
         /// Lấy mã phiếu kế tiếp dạng HDxxxxxx

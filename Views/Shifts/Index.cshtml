@@ -1,0 +1,35 @@
+@model List<NET108_LAB3_NHOM2_SD22301.DAL.ShiftDAL>
+@{
+    ViewData["Title"] = "Ca làm việc";
+    var counts = (Dictionary<int, int>)ViewBag.Schedules;
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h4>Ca làm việc</h4>
+    <div>
+        <a href="/Shifts/Create" class="btn btn-primary">Thêm ca</a>
+        <a href="/Schedules/Index" class="btn btn-success">Phân công ca</a>
+    </div>
+</div>
+<table class="table table-striped">
+    <thead><tr><th>Tên ca</th><th>Giờ</th><th>Số phân công</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var s in Model)
+        {
+            int cnt = counts.ContainsKey(s.Id) ? counts[s.Id] : 0;
+            <tr>
+                <td>@s.Name</td>
+                <td>@s.StartTime.ToString(@"hh\:mm") - @s.EndTime.ToString(@"hh\:mm")</td>
+                <td>@cnt</td>
+                <td>@(s.Active ? "Đang dùng" : "Ngừng")</td>
+                <td>
+                    <a href="/Shifts/Edit/@s.Id" class="btn btn-sm btn-warning">Sửa</a>
+                    <form method="post" action="/Shifts/Delete" class="d-inline" onsubmit="return confirm('Xóa/ngừng ca này?')">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@s.Id" />
+                        <button class="btn btn-sm btn-danger">@(cnt > 0 ? "Ngừng" : "Xóa")</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

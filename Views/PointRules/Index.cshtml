@@ -1,0 +1,31 @@
+@model NET108_LAB3_NHOM2_SD22301.DAL.PointRuleDAL
+@{
+    ViewData["Title"] = "Quy tắc tích điểm";
+}
+<h4>Quy tắc tích điểm</h4>
+<div class="card" style="max-width:600px">
+    <div class="card-body">
+        <form method="post" action="/PointRules/Update">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <div class="mb-3">
+                <label class="form-label">Chi bao nhiêu đồng được 1 điểm</label>
+                <input name="SpendPerPoint" type="number" class="form-control" value="@Model.SpendPerPoint" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">1 điểm quy đổi bao nhiêu đồng</label>
+                <input name="PointValue" type="number" class="form-control" value="@Model.PointValue" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Số điểm tối thiểu được dùng</label>
+                <input name="MinRedeemPts" type="number" class="form-control" value="@Model.MinRedeemPts" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">% tối đa số tiền trả bằng điểm (1-100)</label>
+                <input name="MaxRedeemPct" type="number" class="form-control" value="@Model.MaxRedeemPct" min="1" max="100" required />
+            </div>
+            <p class="text-muted">Cập nhật lần cuối: @Model.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+            <button class="btn btn-primary">Lưu</button>
+        </form>
+    </div>
+</div>

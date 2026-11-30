@@ -1,0 +1,51 @@
+@model List<NET108_LAB3_NHOM2_SD22301.DAL.PromotionDAL>
+@{
+    ViewData["Title"] = "Khuyến mãi";
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h4>Khuyến mãi</h4>
+    <a href="/Promotions/Create" class="btn btn-primary">Thêm mới</a>
+</div>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="text" name="keyword" class="form-control" placeholder="Mã/tên" value="@ViewBag.Keyword" /></div>
+    <div class="col-auto">
+        <select name="active" class="form-select">
+            <option value="">-- Trạng thái --</option>
+            <option value="true" selected="@(ViewBag.Active == true)">Đang áp dụng</option>
+            <option value="false" selected="@(ViewBag.Active == false)">Ngừng</option>
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Lọc</button></div>
+</form>
+<table class="table table-striped table-hover">
+    <thead><tr><th>Mã</th><th>Tên</th><th>Giảm</th><th>Tối thiểu</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.Code</td>
+                <td>@p.Name</td>
+                <td>@(p.DiscountType == "PERCENT" ? p.DiscountValue + "%" : p.DiscountValue.ToString("N0") + "đ")@(p.MaxDiscount.HasValue ? $" (tối đa {p.MaxDiscount:N0}đ)" : "")</td>
+                <td>@p.MinOrder.ToString("N0")đ</td>
+                <td>@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
+                <td>@(p.Active ? "Đang áp dụng" : "Ngừng")</td>
+                <td>
+                    <a href="/Promotions/Edit/@p.Id" class="btn btn-sm btn-warning">Sửa</a>
+                    @if (p.Active)
+                    {
+                        <form method="post" action="/Promotions/Deactivate" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@p.Id" />
+                            <button class="btn btn-sm btn-secondary">Ngừng</button>
+                        </form>
+                    }
+                    <form method="post" action="/Promotions/Delete" class="d-inline" onsubmit="return confirm('Xóa khuyến mãi?')">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@p.Id" />
+                        <button class="btn btn-sm btn-danger">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

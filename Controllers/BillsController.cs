@@ -17,6 +17,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             ViewBag.Drinks = DrinkDAL.GetActiveForSale();
             ViewBag.Cards = CardDAL.GetActive();
+            ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
             return View();
         }
 
@@ -28,7 +29,50 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
-            int total = details.Sum(d => d.Quantity * d.Price);
+            int subtotal = details.Sum(d => d.Quantity * d.Price);
+
+            // Hội viên (nếu có): phải active
+            MemberDAL? member = null;
+            if (req.MemberId.HasValue)
+            {
+                member = MemberDAL.GetById(req.MemberId.Value);
+                if (member == null || !member.Active)
+                    return BadRequest(new { ok = false, message = "Hội viên không tồn tại hoặc đã bị khóa" });
+            }
+
+            // Khuyến mãi tốt nhất (server-side)
+            var promoResult = PromotionDAL.GetBestForOrder(subtotal);
+            int discount = promoResult?.Discount ?? 0;
+            int? promoId = promoResult?.Promo.Id;
+
+            // Điểm dùng (chỉ hội viên active)
+            var rule = PointRuleDAL.GetCurrent();
+            int pointsUsed = 0;
+            if (member != null && req.PointsUsed > 0)
+            {
+                if (rule == null) return BadRequest(new { ok = false, message = "Chưa cấu hình quy tắc điểm" });
+                if (req.PointsUsed < rule.MinRedeemPts)
+                    return BadRequest(new { ok = false, message = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm" });
+                if (req.PointsUsed > member.Points)
+                    return BadRequest(new { ok = false, message = "Số điểm vượt quá điểm hiện có" });
+                int maxByPct = (subtotal - discount) * rule.MaxRedeemPct / 100;
+                if (req.PointsUsed * rule.PointValue > maxByPct)
+                    return BadRequest(new { ok = false, message = $"Điểm dùng vượt quá {rule.MaxRedeemPct}% giá trị đơn" });
+                pointsUsed = req.PointsUsed;
+            }
+
+            int pointValue = rule?.PointValue ?? 0;
+            int total = subtotal - discount - pointsUsed * pointValue;
+            if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
+
+            // Thanh toán ngay: validate phương thức
+            string? payMethod = null; int? cashReceived = null;
+            if (req.PayNow)
+            {
+                var payErr = ValidatePayment(req, total, out payMethod, out cashReceived);
+                if (payErr != null) return BadRequest(new { ok = false, message = payErr });
+            }
+
             var bill = new BillDAL
             {
                 UserId = AuthUtil.UserId(User),
@@ -37,15 +81,17 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 CreatedAt = DateTime.Now,
                 Total = total,
                 Status = req.PayNow ? "PAID" : "PENDING",
-                Subtotal = total,
-                DiscountAmount = 0,
-                PointsUsed = 0,
-                PointsEarned = 0,
-                PaymentMethod = req.PayNow ? "CASH" : null,
-                CashReceived = req.PayNow ? total : null
+                Subtotal = subtotal,
+                DiscountAmount = discount,
+                PointsUsed = pointsUsed,
+                PointsEarned = 0, // tính trong transaction khi PAID
+                PaymentMethod = payMethod,
+                CashReceived = cashReceived,
+                MemberId = member?.Id,
+                PromotionId = promoId
             };
             int id = BillDAL.CreateWithDetails(bill, details);
-            if (id == 0) return BadRequest(new { ok = false, message = "Lưu phiếu thất bại" });
+            if (id == 0) return BadRequest(new { ok = false, message = "Lưu phiếu thất bại (kiểm tra lại điểm hội viên)" });
             return Ok(new { ok = true, id, code = bill.Code, total });
         }
 
@@ -63,10 +109,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             ViewBag.Items = BillDetailDAL.GetInfoByBillId(id);
             ViewBag.Drinks = DrinkDAL.GetActiveForSale();
             ViewBag.Cards = CardDAL.GetActive();
+            ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
             return View();
         }
 
-        // UC06: lưu phiếu đã sửa
+        // UC06: lưu phiếu đã sửa (tính lại subtotal + khuyến mãi, reset điểm)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Edit(int id, [FromBody] CreateBillRequest req)
@@ -78,29 +125,63 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
-            int total = details.Sum(d => d.Quantity * d.Price);
+            int subtotal = details.Sum(d => d.Quantity * d.Price);
+            var promoResult = PromotionDAL.GetBestForOrder(subtotal);
+            int discount = promoResult?.Discount ?? 0;
+            int total = subtotal - discount;
+            if (total < 0) total = 0;
+
             bill.CardId = req.CardId;
+            bill.MemberId = req.MemberId ?? bill.MemberId;
+            bill.PromotionId = promoResult?.Promo.Id;
             bill.Total = total;
-            bill.Subtotal = total;
+            bill.Subtotal = subtotal;
+            bill.DiscountAmount = discount;
+            bill.PointsUsed = 0;
+            bill.PointsEarned = 0;
             bill.Status = "PENDING";
             if (!BillDAL.UpdateWithDetails(bill, details))
                 return BadRequest(new { ok = false, message = "Cập nhật phiếu thất bại" });
             return Ok(new { ok = true, id, total });
         }
 
-        // Thanh toán phiếu PENDING của mình
+        // UC24: thanh toán phiếu PENDING (modal chọn phương thức)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Pay(int id)
+        public IActionResult Pay(int id, string? paymentMethod, int? cashReceived, bool confirmReceived)
         {
             var bill = BillDAL.GetById(id);
-            if (bill == null || bill.UserId != AuthUtil.UserId(User) || bill.Status != "PENDING")
+            if (bill == null || bill.UserId != AuthUtil.UserId(User))
             {
-                TempData["Error"] = "Không thể thanh toán phiếu này";
+                TempData["Error"] = "Không tìm thấy phiếu";
+                return RedirectToAction(nameof(MyBills));
+            }
+            if (bill.Status != "PENDING")
+            {
+                TempData["Error"] = "Phiếu không ở trạng thái chờ thanh toán";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            BillDAL.UpdateStatus(id, "PAID", null, "CASH", bill.Total);
-            TempData["Msg"] = "Thanh toán thành công";
+            var req = new CreateBillRequest
+            {
+                PaymentMethod = paymentMethod,
+                CashReceived = cashReceived,
+                ConfirmReceived = confirmReceived
+            };
+            var err = ValidatePayment(req, bill.Total, out string? method, out int? cash);
+            if (err != null)
+            {
+                TempData["Error"] = err;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            string result = BillDAL.CompletePayment(id, method!, cash);
+            if (result == "OK")
+            {
+                TempData["Msg"] = "Thanh toán thành công";
+            }
+            else
+            {
+                TempData["Error"] = result == "POINTS" ? "Điểm hội viên không đủ, không thể thanh toán" : "Thanh toán thất bại";
+            }
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -118,6 +199,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             ViewBag.Items = BillDetailDAL.GetInfoByBillId(id);
             var staff = UserDAL.GetById(bill.UserId);
             ViewBag.StaffName = staff?.FullName;
+            if (bill.MemberId.HasValue)
+                ViewBag.MemberName = MemberDAL.GetById(bill.MemberId.Value)?.FullName;
+            if (bill.PromotionId.HasValue)
+                ViewBag.PromoName = PromotionDAL.GetById(bill.PromotionId.Value)?.Name;
             return View(bill);
         }
 
@@ -134,12 +219,14 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         }
 
         /// <summary>
-        /// Tra giá từ DB theo drinkId, trả null nếu có món lỗi
+        /// Tra giá + tùy chọn đường/đá từ DB, trả null nếu có món lỗi
         /// </summary>
         private List<BillDetailDAL>? BuildDetails(List<BillItemInput>? items, out string error)
         {
             error = "";
             if (items == null || items.Count == 0) { error = "Giỏ hàng trống"; return null; }
+            var validSugar = new[] { 0, 30, 50, 70, 100 };
+            var validIce = new[] { "NONE", "LESS", "NORMAL", "MORE" };
             var result = new List<BillDetailDAL>();
             foreach (var item in items)
             {
@@ -151,10 +238,33 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                     DrinkId = item.DrinkId,
                     Quantity = item.Quantity,
                     Price = drink.Price, // server tự tra giá, không tin client
-                    Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim()
+                    Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim(),
+                    SugarLevel = item.SugarLevel.HasValue && validSugar.Contains(item.SugarLevel.Value) ? item.SugarLevel : 100,
+                    IceLevel = item.IceLevel != null && validIce.Contains(item.IceLevel) ? item.IceLevel : "NORMAL"
                 });
             }
             return result;
+        }
+
+        /// <summary>
+        /// Validate phương thức thanh toán. Trả về thông báo lỗi hoặc null.
+        /// </summary>
+        private string? ValidatePayment(CreateBillRequest req, int total, out string? method, out int? cash)
+        {
+            method = req.PaymentMethod;
+            cash = req.CashReceived;
+            if (string.IsNullOrEmpty(method) || !new[] { "CASH", "TRANSFER", "CARD" }.Contains(method))
+                return "Vui lòng chọn phương thức thanh toán";
+            if (method == "CASH")
+            {
+                if (!req.CashReceived.HasValue || req.CashReceived < total)
+                    return "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền";
+            }
+            else if (!req.ConfirmReceived)
+            {
+                return "Vui lòng xác nhận đã nhận tiền";
+            }
+            return null;
         }
     }
 }

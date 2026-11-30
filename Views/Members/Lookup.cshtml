@@ -1,0 +1,37 @@
+@{
+    ViewData["Title"] = "Tra cứu hội viên";
+    var m = ViewBag.Member as NET108_LAB3_NHOM2_SD22301.DAL.MemberDAL;
+}
+<h4>Tra cứu hội viên</h4>
+<form method="get" class="row g-2 mb-3" style="max-width:600px">
+    <div class="col"><input type="text" name="key" class="form-control" placeholder="Nhập SĐT (10 số) hoặc mã HV" value="@ViewBag.Key" /></div>
+    <div class="col-auto"><button class="btn btn-primary">Tra cứu</button></div>
+    <div class="col-auto"><a href="/Members/Register" class="btn btn-success">Đăng ký mới</a></div>
+</form>
+
+@if (m != null)
+{
+    <div class="card" style="max-width:600px">
+        <div class="card-body">
+            <h5>@m.FullName <small class="text-muted">@m.Code</small></h5>
+            <table class="table table-sm">
+                <tr><th>SĐT</th><td>@m.Phone</td></tr>
+                <tr><th>Email</th><td>@(m.Email ?? "-")</td></tr>
+                <tr><th>Ngày sinh</th><td>@(m.Birthday?.ToString("dd/MM/yyyy") ?? "-")</td></tr>
+                <tr><th>Điểm hiện có</th><td><strong>@m.Points</strong></td></tr>
+                <tr><th>Tổng chi tiêu</th><td>@m.TotalSpent.ToString("N0")đ</td></tr>
+                <tr><th>Ngày tham gia</th><td>@m.JoinedAt.ToString("dd/MM/yyyy")</td></tr>
+                <tr><th>Trạng thái</th><td>@(m.Active ? "Hoạt động" : "Đã khóa")</td></tr>
+            </table>
+            <a href="/Members/History/@m.Id" class="btn btn-info">Lịch sử</a>
+            <a href="/Members/Edit/@m.Id" class="btn btn-warning">Sửa</a>
+        </div>
+    </div>
+}
+else if (ViewBag.Key != null)
+{
+    <div class="alert alert-warning" style="max-width:600px">
+        @ViewBag.Error
+        <a href="/Members/Register" class="alert-link">Đăng ký hội viên mới</a>
+    </div>
+}

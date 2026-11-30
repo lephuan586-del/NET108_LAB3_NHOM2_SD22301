@@ -159,5 +159,71 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Tìm kiếm hội viên theo tên/SĐT/mã + lọc trạng thái + phân trang
+        /// </summary>
+        public static (List<MemberDAL> Items, int Total) Search(string? keyword, bool? active, int page, int pageSize)
+        {
+            string where = "WHERE (@1 IS NULL OR full_name LIKE '%' + @1 + '%' OR phone LIKE '%' + @1 + '%' OR code LIKE '%' + @1 + '%') AND (@2 IS NULL OR active = @2)";
+            List<object> ps = new List<object> { (object?)keyword ?? DBNull.Value, active.HasValue ? active.Value : (object)DBNull.Value };
+            object? totalObj = DBUtil.executeScalar($"SELECT COUNT(*) FROM members {where}", ps);
+            int total = Convert.ToInt32(totalObj);
+            ps.Add((page - 1) * pageSize);
+            ps.Add(pageSize);
+            string sql = $"SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members {where} ORDER BY id OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY";
+            DataTable dt = DBUtil.queryDataTable(sql, ps);
+            List<MemberDAL> list = new List<MemberDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return (list, total);
+        }
+
+        /// <summary>
+        /// Kiểm tra SĐT đã tồn tại (excludeId: bỏ qua hội viên đang sửa)
+        /// </summary>
+        public static bool ExistsPhone(string phone, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM members WHERE phone = @1 AND id <> @2", new List<object> { phone, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Mã hội viên kế tiếp dạng HVxxxxxx
+        /// </summary>
+        public static string NextCode()
+        {
+            object? r = DBUtil.executeScalar("SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(code, 3, 6) AS INT)), 0) FROM members WHERE code LIKE 'HV%'", null);
+            return "HV" + (Convert.ToInt32(r) + 1).ToString("D6");
+        }
+
+        /// <summary>
+        /// Cộng/trừ điểm (delta âm = trừ). Trả về số dòng ảnh hưởng (0 = điểm không đủ)
+        /// </summary>
+        public static int AddPoints(int memberId, int delta)
+        {
+            return DBUtil.executeNonQuery("UPDATE members SET points = points + @1 WHERE id = @2 AND points + @1 >= 0",
+                new List<object> { delta, memberId });
+        }
+
+        /// <summary>
+        /// Cộng tổng chi tiêu
+        /// </summary>
+        public static void AddTotalSpent(int memberId, int amount)
+        {
+            DBUtil.executeNonQuery("UPDATE members SET total_spent = total_spent + @1 WHERE id = @2",
+                new List<object> { amount, memberId });
+        }
+
+        /// <summary>
+        /// Ẩn danh hóa hội viên (không khôi phục được)
+        /// </summary>
+        public static bool Anonymize(int id)
+        {
+            string anonPhone = "X" + id.ToString("D9"); // "X" + 9 số = 10 ký tự, duy nhất
+            int rows = DBUtil.executeNonQuery(
+                "UPDATE members SET full_name = N'Hội viên đã ẩn danh', phone = @1, email = NULL, birthday = NULL, active = 0 WHERE id = @2",
+                new List<object> { anonPhone, id });
+            return rows > 0;
+        }
     }
 }

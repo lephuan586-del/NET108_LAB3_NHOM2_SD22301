@@ -1,0 +1,84 @@
+@model List<NET108_LAB3_NHOM2_SD22301.DAL.WorkScheduleDAL>
+@{
+    ViewData["Title"] = "Phân công ca";
+    var users = ViewBag.Users;
+    var shifts = (List<NET108_LAB3_NHOM2_SD22301.DAL.ShiftDAL>)ViewBag.Shifts;
+    var selDate = ((DateTime)ViewBag.Date).ToString("yyyy-MM-dd");
+}
+<h4>Phân công ca làm việc</h4>
+
+@* Form phân công *@
+<div class="card mb-3" style="max-width:700px">
+    <div class="card-body">
+        <form method="post" action="/Schedules/Assign" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-auto">
+                <label class="form-label">Ngày</label>
+                <input type="date" name="WorkDate" class="form-control" value="@selDate" required />
+            </div>
+            <div class="col-auto">
+                <label class="form-label">Ca</label>
+                <select name="ShiftId" class="form-select" required>
+                    @foreach (var s in shifts)
+                    {
+                        <option value="@s.Id">@s.Name (@s.StartTime.ToString(@"hh\:mm")-@s.EndTime.ToString(@"hh\:mm"))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">Nhân viên</label>
+                <select name="UserId" class="form-select" required>
+                    @foreach (var u in users)
+                    {
+                        <option value="@u.Id">@u.FullName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto"><button class="btn btn-primary">Phân công</button></div>
+        </form>
+    </div>
+</div>
+
+@* Bộ lọc *@
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="date" name="date" class="form-control" value="@selDate" /></div>
+    <div class="col-auto">
+        <select name="userId" class="form-select">
+            <option value="">-- Tất cả nhân viên --</option>
+            @foreach (var u in users)
+            {
+                <option value="@u.Id" selected="@(ViewBag.UserId == u.Id)">@u.FullName</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Lọc</button></div>
+    <div class="col-auto">
+        <a class="btn btn-outline-secondary" href="?date=@selDate">Hôm nay</a>
+    </div>
+</form>
+
+<table class="table table-striped">
+    <thead><tr><th>Ngày</th><th>Ca</th><th>Nhân viên</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var w in Model)
+        {
+            <tr>
+                <td>@w.WorkDate.ToString("dd/MM/yyyy")</td>
+                <td>@w.ShiftName</td>
+                <td>@w.UserName</td>
+                <td>
+                    <form method="post" action="/Schedules/Unassign" class="d-inline" onsubmit="return confirm('Hủy phân công này?')">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@w.Id" />
+                        <input type="hidden" name="date" value="@selDate" />
+                        <button class="btn btn-sm btn-danger">Hủy</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">Chưa có phân công nào</div>
+}

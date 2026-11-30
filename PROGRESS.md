@@ -1,19 +1,26 @@
 # PROGRESS - Lab 4 DoMixi
 
-- [x] Program.cs: cookie auth, policies, DI, seed users
-- [x] FileUtil + AuthUtil (BCrypt, verify plain text)
-- [x] DBUtil.ExecuteTransaction + DAL bổ sung (User/Category/Drink/Bill/BillDetail/Card)
-- [x] UC01 Login/Logout + LoginViewModel
-- [x] UC02 Quên mật khẩu (SMTP hoặc demo)
-- [x] UC03 Đổi mật khẩu
-- [x] UC04 Thông tin cá nhân
-- [x] UC05 Tạo phiếu (JSON, server tính giá, transaction)
-- [x] UC06 Sửa phiếu PENDING
-- [x] UC07 Chi tiết phiếu
-- [x] UC08 Hóa đơn của tôi (lọc + phân trang)
-- [x] UC09 Categories CRUD
-- [x] UC10 Drinks CRUD + upload ảnh
-- [x] UC11 Users quản lý + khóa/mở
-- [x] UC12 AdminBills (lọc, hủy, điều chỉnh)
-- [x] UC13 Báo cáo + Chart.js + CSV BOM
-- [x] _Layout menu theo vai trò
+## Prompt 1 (UC01-UC13)
+- [x] Auth cookie + policies + seed users
+- [x] UC01-UC04 Login/ForgotPW/Profile
+- [x] UC05-08 Bills (tạo/sửa/xem/my bills)
+- [x] UC09-10 Categories/Drinks
+- [x] UC11-13 Users/AdminBills/Reports
+
+## Prompt 2 (UC14-UC26)
+- [x] DAL bổ sung: Member/Promotion/Shift/WorkSchedule/Bill(points tx)
+- [x] UC14 Tra cứu HV + LookupJson
+- [x] UC15 Đăng ký HV
+- [x] UC16 Sửa HV
+- [x] UC17 Lịch sử HV + BillDetails chỉ đọc
+- [x] UC18 QL HV (khóa/điểm/ẩn danh)
+- [x] UC19 Quy tắc điểm
+- [x] UC20 Báo cáo HV + CSV
+- [x] UC21 Tìm nhanh (bỏ dấu)
+- [x] UC22 Lọc danh mục
+- [x] UC23 Đường/đá từng dòng
+- [x] UC24 Modal thanh toán + member/promo/points server-side
+- [x] UC12 nâng cấp: hủy PAID hoàn/thu hồi điểm (transaction)
+- [x] UC25 Promotions CRUD
+- [x] UC26 Shifts + Schedules
+- [x] Menu _Layout theo vai trò

@@ -20,6 +20,7 @@
                         <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Bills" asp-action="Create">Tạo phiếu</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Bills" asp-action="MyBills">Hóa đơn của tôi</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Members" asp-action="Lookup">Hội viên</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Categories" asp-action="Index">Danh mục</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Drinks" asp-action="Index">Đồ uống</a></li>
                         @if (AuthUtil.IsManager(User))
@@ -27,6 +28,11 @@
                             <li class="nav-item"><a class="nav-link" asp-controller="Users" asp-action="Index">Nhân viên</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="AdminBills" asp-action="Index">Quản lý hóa đơn</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="Reports" asp-action="Index">Báo cáo</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Members" asp-action="Index">QL hội viên</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="PointRules" asp-action="Index">Quy tắc điểm</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Reports" asp-action="MemberReport">Báo cáo HV</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Promotions" asp-action="Index">Khuyến mãi</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Shifts" asp-action="Index">Ca làm việc</a></li>
                         }
                         <li class="nav-item"><a class="nav-link" asp-controller="Profile" asp-action="Edit">Tài khoản</a></li>
                     </ul>

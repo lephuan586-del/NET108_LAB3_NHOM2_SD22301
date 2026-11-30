@@ -34,6 +34,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             if (bill == null) return NotFound();
             ViewBag.Items = BillDetailDAL.GetInfoByBillId(id);
             ViewBag.StaffName = UserDAL.GetById(bill.UserId)?.FullName;
+            if (bill.MemberId.HasValue)
+                ViewBag.MemberName = MemberDAL.GetById(bill.MemberId.Value)?.FullName;
+            if (bill.PromotionId.HasValue)
+                ViewBag.PromoName = PromotionDAL.GetById(bill.PromotionId.Value)?.Name;
             return View(bill);
         }
 
@@ -54,7 +58,12 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Error"] = "Vui lòng nhập lý do hủy";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            CancelBill(bill, reason.Trim()); // chừa sẵn mở rộng hoàn/thu hồi điểm
+            // Hủy + hoàn/thu hồi điểm hội viên trong 1 transaction
+            if (!BillDAL.CancelWithPoints(id, reason.Trim()))
+            {
+                TempData["Error"] = "Hủy hóa đơn thất bại";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             TempData["Msg"] = "Đã hủy hóa đơn";
             return RedirectToAction(nameof(Details), new { id });
         }
@@ -81,13 +90,5 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        /// <summary>
-        /// Hàm hủy phiếu - chừa sẵn để bổ sung hoàn/thu hồi điểm hội viên ở prompt sau
-        /// </summary>
-        private void CancelBill(BillDAL bill, string reason)
-        {
-            // TODO(prompt sau): hoàn điểm đã dùng / thu hồi điểm đã tích trong point_transactions
-            BillDAL.UpdateStatus(bill.Id, "CANCELLED", reason, null, null);
-        }
     }
 }
