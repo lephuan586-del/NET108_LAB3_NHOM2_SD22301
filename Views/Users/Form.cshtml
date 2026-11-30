@@ -1,0 +1,49 @@
+@model object
+@{
+    bool isCreate = Model is NET108_LAB3_NHOM2_SD22301.Models.UserCreateViewModel;
+    var c = Model as NET108_LAB3_NHOM2_SD22301.Models.UserCreateViewModel;
+    var e = Model as NET108_LAB3_NHOM2_SD22301.Models.UserEditViewModel;
+    ViewData["Title"] = isCreate ? "Thêm nhân viên" : "Sửa nhân viên";
+    string fullName = isCreate ? c!.FullName : e!.FullName;
+    string phone = isCreate ? c!.Phone : e!.Phone;
+    string email = isCreate ? c!.Email : e!.Email;
+    bool role = isCreate ? c!.Role : e!.Role;
+    bool active = isCreate ? c!.Active : e!.Active;
+    string action = isCreate ? "/Users/Create" : $"/Users/Edit/{e!.Id}";
+}
+<h4>@ViewData["Title"]</h4>
+<form method="post" action="@action">
+    @Html.AntiForgeryToken()
+    @if (!isCreate) { <input type="hidden" name="Id" value="@e!.Id" /> }
+    <div class="mb-3">
+        <label class="form-label">Họ tên</label>
+        <input name="FullName" class="form-control" value="@fullName" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Số điện thoại</label>
+        <input name="Phone" class="form-control" value="@phone" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input name="Email" type="email" class="form-control" value="@email" />
+    </div>
+    @if (isCreate)
+    {
+        <div class="mb-3">
+            <label class="form-label">Mật khẩu ban đầu</label>
+            <input name="Password" type="password" class="form-control" />
+        </div>
+    }
+    <input type="hidden" name="Role" value="false" />
+    <div class="form-check mb-2">
+        <input type="checkbox" name="Role" value="true" class="form-check-input" id="role" checked="@role" />
+        <label class="form-check-label" for="role">Quản lý (bỏ chọn = Nhân viên)</label>
+    </div>
+    <input type="hidden" name="Active" value="false" />
+    <div class="form-check mb-3">
+        <input type="checkbox" name="Active" value="true" class="form-check-input" id="active" checked="@active" />
+        <label class="form-check-label" for="active">Hoạt động</label>
+    </div>
+    <button class="btn btn-primary">Lưu</button>
+    <a href="/Users/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>

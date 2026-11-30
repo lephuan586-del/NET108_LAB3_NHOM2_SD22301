@@ -1,0 +1,74 @@
+@{
+    ViewData["Title"] = "Báo cáo thống kê";
+    var report = ViewBag.ReportData as (int Revenue, int BillCount, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)?;
+}
+<h4>Báo cáo thống kê</h4>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><label class="form-label">Từ ngày</label><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto"><label class="form-label">Đến ngày</label><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto align-self-end">
+        <button class="btn btn-primary">Xem báo cáo</button>
+        <a class="btn btn-success" href="/Reports/ExportCsv?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")">Xuất CSV</a>
+    </div>
+</form>
+
+@if (report != null)
+{
+    <div class="row mb-3">
+        <div class="col-md-4"><div class="card text-center p-3"><h6>Tổng doanh thu</h6><h4>@report.Value.Revenue.ToString("N0")đ</h4></div></div>
+        <div class="col-md-4"><div class="card text-center p-3"><h6>Số hóa đơn (PAID)</h6><h4>@report.Value.BillCount</h4></div></div>
+    </div>
+    <div class="row">
+        <div class="col-md-6">
+            <h5>Top 5 đồ uống bán chạy</h5>
+            <table class="table table-sm table-striped">
+                <thead><tr><th>Đồ uống</th><th>SL</th><th>Doanh thu</th></tr></thead>
+                <tbody>
+                    @foreach (var t in report.Value.TopDrinks)
+                    {
+                        <tr><td>@t.Name</td><td>@t.Qty</td><td>@t.Revenue.ToString("N0")đ</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <h5>Doanh thu theo nhân viên</h5>
+            <table class="table table-sm table-striped">
+                <thead><tr><th>Nhân viên</th><th>Doanh thu</th></tr></thead>
+                <tbody>
+                    @foreach (var s in report.Value.ByStaff)
+                    {
+                        <tr><td>@s.Name</td><td>@s.Revenue.ToString("N0")đ</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <h5 class="mt-3">Biểu đồ doanh thu theo nhân viên</h5>
+    <canvas id="staffChart" height="100"></canvas>
+}
+else
+{
+    <div class="alert alert-info">Không có dữ liệu</div>
+}
+
+@section Scripts {
+    @if (report != null)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            const ctx = document.getElementById('staffChart');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Name))),
+                    datasets: [{
+                        label: 'Doanh thu',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Revenue))),
+                        backgroundColor: 'rgba(54,162,235,0.6)'
+                    }]
+                }
+            });
+        </script>
+    }
+}

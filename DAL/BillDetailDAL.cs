@@ -117,5 +117,60 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Lấy chi tiết của 1 phiếu, kèm tên đồ uống
+        /// </summary>
+        public static List<BillDetailDAL> GetByBillId(int billId)
+        {
+            string sql = "SELECT id, bill_id, drink_id, quantity, price, note, sugar_level, ice_level FROM bill_details WHERE bill_id = @1";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { billId });
+            List<BillDetailDAL> list = new List<BillDetailDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return list;
+        }
+
+        /// <summary>
+        /// Xóa toàn bộ chi tiết của phiếu (dùng khi sửa phiếu)
+        /// </summary>
+        public static bool DeleteByBillId(int billId)
+        {
+            return DBUtil.executeNonQuery("DELETE FROM bill_details WHERE bill_id = @1", new List<object> { billId }) >= 0;
+        }
+
+        /// <summary>
+        /// Lấy chi tiết phiếu kèm tên đồ uống (cho màn hình xem/sửa)
+        /// </summary>
+        public static List<BillDetailInfo> GetInfoByBillId(int billId)
+        {
+            string sql = "SELECT d.drink_id, dr.name AS drink_name, d.quantity, d.price, d.note FROM bill_details d JOIN drinks dr ON dr.id = d.drink_id WHERE d.bill_id = @1";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { billId });
+            List<BillDetailInfo> list = new List<BillDetailInfo>();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(new BillDetailInfo
+                {
+                    DrinkId = Convert.ToInt32(row["drink_id"]),
+                    DrinkName = row["drink_name"].ToString(),
+                    Quantity = Convert.ToInt32(row["quantity"]),
+                    Price = Convert.ToInt32(row["price"]),
+                    Note = row["note"] == DBNull.Value ? null : row["note"].ToString()
+                });
+            }
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// Chi tiết phiếu kèm tên đồ uống (hiển thị)
+    /// </summary>
+    public class BillDetailInfo
+    {
+        public int DrinkId { get; set; }
+        public string? DrinkName { get; set; }
+        public int Quantity { get; set; }
+        public int Price { get; set; }
+        public string? Note { get; set; }
+        public int LineTotal => Quantity * Price;
     }
 }

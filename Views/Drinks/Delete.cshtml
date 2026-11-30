@@ -1,0 +1,15 @@
+@model NET108_LAB3_NHOM2_SD22301.DAL.DrinkDAL
+@{
+    ViewData["Title"] = "Xóa đồ uống";
+}
+<h4>Xóa đồ uống</h4>
+<p>Bạn có chắc muốn xóa đồ uống <strong>@Model.Name</strong>?</p>
+@if (ViewBag.UsedInBills)
+{
+    <div class="alert alert-warning">Đồ uống đã có trong hóa đơn nên sẽ được chuyển sang <strong>ngừng bán</strong> thay vì xóa.</div>
+}
+<form method="post" action="/Drinks/DeleteConfirmed/@Model.Id">
+    @Html.AntiForgeryToken()
+    <button class="btn btn-danger">Xác nhận</button>
+    <a href="/Drinks/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>

@@ -1,0 +1,26 @@
+@model NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm danh mục" : "Sửa danh mục";
+    bool isEdit = Model.Id != 0;
+}
+<h4>@ViewData["Title"]</h4>
+<form method="post" action="@(isEdit ? $"/Categories/Edit/{Model.Id}" : "/Categories/Create")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <input asp-for="Description" class="form-control" />
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Active" class="form-check-input" />
+        <label asp-for="Active" class="form-check-label">Đang dùng</label>
+    </div>
+    <button class="btn btn-primary">Lưu</button>
+    <a href="/Categories/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

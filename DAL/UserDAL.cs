@@ -121,5 +121,99 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Instance wrapper để inject qua DI
+        /// </summary>
+        public UserDAL? FindByEmail(string email) => GetByEmail(email);
+
+        /// <summary>
+        /// Lấy người dùng theo email (tên đăng nhập)
+        /// </summary>
+        public static UserDAL? GetByEmail(string email)
+        {
+            string sql = "SELECT id, email, password, full_name, phone, role, active, reset_code, reset_expired_at FROM users WHERE email = @1";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { email });
+            return dt.Rows.Count > 0 ? MapRow(dt.Rows[0]) : null;
+        }
+
+        /// <summary>
+        /// Tìm kiếm người dùng theo tên / email / phone
+        /// </summary>
+        public static List<UserDAL> Search(string? keyword)
+        {
+            string sql = "SELECT id, email, password, full_name, phone, role, active, reset_code, reset_expired_at FROM users WHERE (@1 IS NULL OR full_name LIKE '%' + @1 + '%' OR email LIKE '%' + @1 + '%' OR phone LIKE '%' + @1 + '%') ORDER BY id";
+            DataTable dt = DBUtil.queryDataTable(sql, new List<object> { (object?)keyword ?? DBNull.Value });
+            List<UserDAL> list = new List<UserDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return list;
+        }
+
+        /// <summary>
+        /// Kiểm tra email đã tồn tại (excludeId: bỏ qua user đang sửa)
+        /// </summary>
+        public static bool ExistsEmail(string email, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM users WHERE email = @1 AND id <> @2", new List<object> { email, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Kiểm tra phone đã tồn tại (excludeId: bỏ qua user đang sửa)
+        /// </summary>
+        public static bool ExistsPhone(string phone, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM users WHERE phone = @1 AND id <> @2", new List<object> { phone, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Cập nhật thông tin cá nhân (họ tên, phone, email)
+        /// </summary>
+        public bool UpdateProfile(string fullName, string phone, string email)
+        {
+            int rows = DBUtil.executeNonQuery("UPDATE users SET full_name = @1, phone = @2, email = @3 WHERE id = @4",
+                new List<object> { fullName, phone, email, Id });
+            return rows > 0;
+        }
+
+        /// <summary>
+        /// Lưu mã reset và thời hạn (+10 phút)
+        /// </summary>
+        public static bool SetResetCode(int id, string code)
+        {
+            int rows = DBUtil.executeNonQuery("UPDATE users SET reset_code = @1, reset_expired_at = @2 WHERE id = @3",
+                new List<object> { code, DateTime.Now.AddMinutes(10), id });
+            return rows > 0;
+        }
+
+        /// <summary>
+        /// Đặt lại mật khẩu bằng hash mới, xóa mã reset
+        /// </summary>
+        public static bool ResetPassword(int id, string hashedPassword)
+        {
+            int rows = DBUtil.executeNonQuery("UPDATE users SET password = @1, reset_code = NULL, reset_expired_at = NULL WHERE id = @2",
+                new List<object> { hashedPassword, id });
+            return rows > 0;
+        }
+
+        /// <summary>
+        /// Đổi mật khẩu
+        /// </summary>
+        public static bool ChangePassword(int id, string hashedPassword)
+        {
+            int rows = DBUtil.executeNonQuery("UPDATE users SET password = @1 WHERE id = @2",
+                new List<object> { hashedPassword, id });
+            return rows > 0;
+        }
+
+        /// <summary>
+        /// Bật/tắt khóa tài khoản
+        /// </summary>
+        public bool ToggleActive()
+        {
+            Active = !Active;
+            return Update();
+        }
     }
 }

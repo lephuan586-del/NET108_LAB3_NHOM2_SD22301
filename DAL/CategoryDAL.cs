@@ -101,5 +101,41 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Tìm kiếm danh mục theo tên + phân trang
+        /// </summary>
+        public static (List<CategoryDAL> Items, int Total) Search(string? keyword, int page, int pageSize)
+        {
+            List<object> ps = new List<object> { (object?)keyword ?? DBNull.Value };
+            object? totalObj = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM categories WHERE (@1 IS NULL OR name LIKE '%' + @1 + '%')", ps);
+            int total = Convert.ToInt32(totalObj);
+            string sql = "SELECT id, name, description, active FROM categories WHERE (@1 IS NULL OR name LIKE '%' + @1 + '%') ORDER BY id OFFSET @2 ROWS FETCH NEXT @3 ROWS ONLY";
+            ps.Add((page - 1) * pageSize);
+            ps.Add(pageSize);
+            DataTable dt = DBUtil.queryDataTable(sql, ps);
+            List<CategoryDAL> list = new List<CategoryDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return (list, total);
+        }
+
+        /// <summary>
+        /// Kiểm tra tên danh mục đã tồn tại (excludeId: bỏ qua danh mục đang sửa)
+        /// </summary>
+        public static bool ExistsName(string name, int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM categories WHERE name = @1 AND id <> @2", new List<object> { name, excludeId });
+            return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Đếm số đồ uống thuộc danh mục
+        /// </summary>
+        public static int CountDrinks(int categoryId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM drinks WHERE category_id = @1", new List<object> { categoryId });
+            return Convert.ToInt32(r);
+        }
     }
 }

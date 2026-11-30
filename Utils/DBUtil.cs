@@ -16,7 +16,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Utils
         /// <summary>
         /// Thêm danh sách tham số vào SqlCommand theo vị trí @1, @2, @3...
         /// </summary>
-        private static void AddParameters(SqlCommand cmd, List<object>? parameters)
+        public static void AddParameters(SqlCommand cmd, List<object>? parameters)
         {
             if (parameters == null || parameters.Count == 0) return;
 
@@ -91,6 +91,40 @@ namespace NET108_LAB3_NHOM2_SD22301.Utils
             {
                 Console.WriteLine($"Lỗi executeScalar: {ex.Message}");
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Thực thi nhiều câu lệnh trong 1 transaction. Mỗi phần tử: (sql, tham số).
+        /// Trả về true nếu commit thành công, false nếu rollback.
+        /// </summary>
+        public static bool ExecuteTransaction(List<(string sql, List<object>? parameters)> commands)
+        {
+            using (SqlConnection conn = new SqlConnection(connString))
+            {
+                conn.Open();
+                using (SqlTransaction tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        foreach (var (sql, parameters) in commands)
+                        {
+                            using (SqlCommand cmd = new SqlCommand(sql, conn, tx))
+                            {
+                                AddParameters(cmd, parameters);
+                                cmd.ExecuteNonQuery();
+                            }
+                        }
+                        tx.Commit();
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        tx.Rollback();
+                        Console.WriteLine($"Lỗi ExecuteTransaction: {ex.Message}");
+                        return false;
+                    }
+                }
             }
         }
 

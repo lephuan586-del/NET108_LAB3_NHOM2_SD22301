@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "Tạo phiếu bán hàng";
+    var drinks = (List<NET108_LAB3_NHOM2_SD22301.DAL.DrinkDAL>)ViewBag.Drinks;
+    var cards = (List<NET108_LAB3_NHOM2_SD22301.DAL.CardDAL>)ViewBag.Cards;
+    var bill = ViewBag.Bill as NET108_LAB3_NHOM2_SD22301.DAL.BillDAL;
+    var items = ViewBag.Items as List<NET108_LAB3_NHOM2_SD22301.DAL.BillDetailInfo> ?? new List<NET108_LAB3_NHOM2_SD22301.DAL.BillDetailInfo>();
+    string saveUrl = bill == null ? "/Bills/Create" : "/Bills/Edit/" + bill.Id;
+}
+<div class="row">
+    <div class="col-md-7">
+        <h4>Danh sách đồ uống</h4>
+        <div id="drinkList"></div>
+    </div>
+    <div class="col-md-5">
+        <h4>Giỏ hàng @(bill != null ? $"- Sửa {bill.Code}" : "")</h4>
+        <table class="table table-sm table-bordered">
+            <thead><tr><th>Món</th><th>SL</th><th>Đơn giá</th><th>Ghi chú</th><th>Thành tiền</th><th></th></tr></thead>
+            <tbody id="cartBody"></tbody>
+            <tfoot><tr><th colspan="4" class="text-end">Tổng cộng</th><th id="total">0đ</th><th></th></tr></tfoot>
+        </table>
+        <div class="mb-2">
+            <label class="form-label">Thẻ (tùy chọn)</label>
+            <select id="cardId" class="form-select">
+                <option value="">-- Không dùng thẻ --</option>
+                @foreach (var c in cards)
+                {
+                    <option value="@c.Id" selected="@(bill?.CardId == c.Id)">Thẻ @c.Code</option>
+                }
+            </select>
+        </div>
+        <button id="btnSave" class="btn btn-primary">Lưu phiếu</button>
+        @if (bill == null)
+        {
+            <button id="btnPay" class="btn btn-success">Thanh toán</button>
+        }
+        <a href="/Bills/MyBills" class="btn btn-outline-secondary">Hủy</a>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+<script>
+    window.DRINKS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(drinks.Select(d => new { d.Id, d.Name, d.Price, d.CategoryName })));
+    window.EXISTING = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(items.Select(i => new { drinkId = i.DrinkId, quantity = i.Quantity, note = i.Note, name = i.DrinkName, price = i.Price })));
+    window.BILL_ID = @(bill?.Id.ToString() ?? "null");
+    window.SAVE_URL = '@saveUrl';
+</script>
+<script src="~/js/billform.js" asp-append-version="true"></script>

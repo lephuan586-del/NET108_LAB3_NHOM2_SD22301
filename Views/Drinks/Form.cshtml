@@ -1,0 +1,51 @@
+@model NET108_LAB3_NHOM2_SD22301.Models.DrinkFormViewModel
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm đồ uống" : "Sửa đồ uống";
+    bool isEdit = Model.Id != 0;
+    var cats = (List<NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL>)ViewBag.Categories;
+}
+<h4>@ViewData["Title"]</h4>
+<form method="post" enctype="multipart/form-data" action="@(isEdit ? $"/Drinks/Edit/{Model.Id}" : "/Drinks/Create")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    @if (!string.IsNullOrEmpty(Model.CurrentImage))
+    {
+        <input type="hidden" asp-for="CurrentImage" />
+        <p>Ảnh hiện tại: <img src="/@Model.CurrentImage" style="width:80px;height:80px;object-fit:cover" /></p>
+    }
+    <div class="mb-3">
+        <label asp-for="CategoryId" class="form-label"></label>
+        <select asp-for="CategoryId" class="form-select">
+            @foreach (var c in cats)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+        <span asp-validation-for="CategoryId" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Price" class="form-label"></label>
+        <input asp-for="Price" type="number" class="form-control" />
+        <span asp-validation-for="Price" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control"></textarea>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Image" class="form-label">Ảnh (jpg/png/webp, tối đa 2MB)</label>
+        <input asp-for="Image" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="Active" class="form-check-input" />
+        <label asp-for="Active" class="form-check-label">Đang bán</label>
+    </div>
+    <button class="btn btn-primary">Lưu</button>
+    <a href="/Drinks/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,15 @@
+@model NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL
+@{
+    ViewData["Title"] = "Xóa danh mục";
+}
+<h4>Xóa danh mục</h4>
+<p>Bạn có chắc muốn xóa danh mục <strong>@Model.Name</strong>?</p>
+@if (ViewBag.DrinkCount > 0)
+{
+    <div class="alert alert-warning">Danh mục này còn @ViewBag.DrinkCount đồ uống, không thể xóa.</div>
+}
+<form method="post" action="/Categories/DeleteConfirmed/@Model.Id">
+    @Html.AntiForgeryToken()
+    <button class="btn btn-danger" disabled="@(ViewBag.DrinkCount > 0)">Xác nhận xóa</button>
+    <a href="/Categories/Index" class="btn btn-outline-secondary">Hủy</a>
+</form>

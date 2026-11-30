@@ -88,6 +88,18 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
+        /// Lấy các thẻ đang dùng
+        /// </summary>
+        public static List<CardDAL> GetActive()
+        {
+            string sql = "SELECT id, code, status FROM cards WHERE status = 1 ORDER BY code";
+            DataTable dt = DBUtil.queryDataTable(sql, null);
+            List<CardDAL> list = new List<CardDAL>();
+            foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
+            return list;
+        }
+
+        /// <summary>
         /// Xóa thẻ theo Id
         /// </summary>
         public static bool Delete(int id)

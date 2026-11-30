@@ -1,0 +1,19 @@
+@model NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL
+@{
+    ViewData["Title"] = "Chi tiết danh mục";
+    var drinks = (List<NET108_LAB3_NHOM2_SD22301.DAL.DrinkDAL>)ViewBag.Drinks;
+}
+<h4>@Model.Name</h4>
+<p><strong>Mô tả:</strong> @Model.Description</p>
+<p><strong>Trạng thái:</strong> @(Model.Active ? "Đang dùng" : "Ngừng dùng")</p>
+<h5>Đồ uống trong danh mục (@drinks.Count)</h5>
+<table class="table table-sm">
+    <thead><tr><th>Tên</th><th>Giá</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+        @foreach (var d in drinks)
+        {
+            <tr><td>@d.Name</td><td>@d.Price.ToString("N0")đ</td><td>@(d.Active ? "Đang bán" : "Ngừng bán")</td></tr>
+        }
+    </tbody>
+</table>
+<a href="/Categories/Index" class="btn btn-outline-secondary">Quay lại</a>

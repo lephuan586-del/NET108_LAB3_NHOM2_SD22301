@@ -1,0 +1,47 @@
+@model List<NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL>
+@{
+    ViewData["Title"] = "Danh mục đồ uống";
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h4>Danh mục đồ uống</h4>
+    @if (User.IsInRole("Manager"))
+    {
+        <a href="/Categories/Create" class="btn btn-primary">Thêm mới</a>
+    }
+</div>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="text" name="keyword" class="form-control" placeholder="Tìm theo tên" value="@ViewBag.Keyword" /></div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Tìm</button></div>
+</form>
+<table class="table table-striped table-hover">
+    <thead><tr><th>Tên</th><th>Mô tả</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td>@c.Description</td>
+                <td>@(c.Active ? "Đang dùng" : "Ngừng dùng")</td>
+                <td>
+                    <a href="/Categories/Details/@c.Id" class="btn btn-sm btn-info">Xem</a>
+                    @if (User.IsInRole("Manager"))
+                    {
+                        <a href="/Categories/Edit/@c.Id" class="btn btn-sm btn-warning">Sửa</a>
+                        <a href="/Categories/Delete/@c.Id" class="btn btn-sm btn-danger">Xóa</a>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (ViewBag.TotalPages > 1)
+{
+    <nav><ul class="pagination">
+        @for (int p = 1; p <= ViewBag.TotalPages; p++)
+        {
+            <li class="page-item @(p == ViewBag.Page ? "active" : "")">
+                <a class="page-link" href="?keyword=@ViewBag.Keyword&page=@p">@p</a>
+            </li>
+        }
+    </ul></nav>
+}
