@@ -18,28 +18,38 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2B1A12" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>" />
     <title>Đăng nhập - DoMixi Drink</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="~/css/signal.css" rel="stylesheet" />
+    <link href="~/css/login.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
 </head>
-<body>
+<body class="login-page">
 <div class="login-wrap">
     @* ===== CỘT TRÁI: brand ===== *@
     <div class="login-left">
         <div>
-            <span class="brand-logo mb-3">&gt;_</span>
-            <h2 class="fw-bold mb-1">DoMixi Drink</h2>
-            <p class="text-muted mb-4" style="color:#8fb3a0">Quản lý bán đồ uống nhanh – gọn – chính xác</p>
+            <span class="brand-logo mb-3">
+                <svg class="steam" viewBox="0 0 40 22" aria-hidden="true"><path d="M10 20 q-3 -6 0 -12"/><path d="M20 20 q-3 -6 0 -12"/><path d="M30 20 q-3 -6 0 -12"/></svg>
+                <i class="bi bi-cup-hot-fill"></i>
+            </span>
+            <h2>DoMixi Drink</h2>
+            <p class="slogan">Mỗi ly đồ uống – một khoảnh khắc ấm áp</p>
+            <p class="sub">Quản lý bán hàng nhanh – gọn – chính xác</p>
             <div class="feature-line"><i class="bi bi-receipt"></i> Tạo &amp; thanh toán phiếu trong vài giây</div>
-            <div class="feature-line"><i class="bi bi-people"></i> Tích điểm &amp; khuyến mãi tự động</div>
-            <div class="feature-line"><i class="bi bi-graph-up"></i> Báo cáo doanh thu theo ngày</div>
+            <div class="feature-line"><i class="bi bi-gift"></i> Tích điểm &amp; khuyến mãi tự động</div>
+            <div class="feature-line"><i class="bi bi-graph-up-arrow"></i> Báo cáo doanh thu theo ngày</div>
         </div>
-        <small class="mt-5" style="color:#5c7367">© DoMixi Drink – Nhóm 2 SD22301</small>
+        <small class="mt-5 copy">© DoMixi Drink – Nhóm 2 SD22301</small>
     </div>
 
     @* ===== CỘT PHẢI: form đăng nhập ===== *@
     <div class="login-right">
+        <div class="login-brandbar">
+            <span class="brand-logo"><i class="bi bi-cup-hot-fill"></i></span>
+            <span><b>DoMixi Drink</b><small>Mỗi ly đồ uống – một khoảnh khắc ấm áp</small></span>
+        </div>
         <div class="login-card">
             <div class="card">
                 <div class="card-body p-4">
@@ -50,7 +60,7 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" asp-for="ReturnUrl" />
 
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" id="errBox"></div>
+                        <div asp-validation-summary="ModelOnly" class="alert py-2" id="errBox"></div>
 
                         <div class="mb-3">
                             <label asp-for="Email" class="form-label"></label>
@@ -58,17 +68,17 @@
                                 <span class="input-group-text"><i class="bi bi-envelope"></i></span>
                                 <input asp-for="Email" class="form-control" placeholder="email@example.com" autofocus />
                             </div>
-                            <span asp-validation-for="Email" class="text-danger small"></span>
+                            <span asp-validation-for="Email" class="small field-validation-valid"></span>
                         </div>
 
                         <div class="mb-2">
-                            <label asp-for="Password" class="form-label"></label>
+                            <label for="Password" class="form-label">Mật khẩu</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-lock"></i></span>
                                 <input asp-for="Password" type="password" class="form-control" id="pwdInput" placeholder="••••••••" />
                                 <button type="button" class="btn btn-outline-secondary" id="togglePwd" tabindex="-1"><i class="bi bi-eye"></i></button>
                             </div>
-                            <span asp-validation-for="Password" class="text-danger small"></span>
+                            <span asp-validation-for="Password" class="small field-validation-valid"></span>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -79,7 +89,7 @@
                             <a asp-controller="ForgotPassword" asp-action="Index" class="small">Quên mật khẩu?</a>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100" id="btnLogin">
+                        <button type="submit" class="btn w-100" id="btnLogin">
                             <span id="btnText">Đăng nhập</span>
                             <span id="btnSpin" class="spinner-border spinner-border-sm ms-1" style="display:none"></span>
                         </button>
@@ -90,13 +100,13 @@
                         <hr class="my-3" />
                         <p class="page-sub mb-2">Tài khoản demo</p>
                         <div class="d-flex gap-2 demo-btns">
-                            <button type="button" class="btn btn-dark btn-sm" onclick="quickLogin('@mgr!.Email','@mgrPass')">Quản lý</button>
-                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickLogin('@stf!.Email','@stfPass')">Nhân viên</button>
+                            <button type="button" class="btn btn-sm btn-demo-mgr" onclick="quickLogin('@mgr!.Email','@mgrPass')">Quản lý</button>
+                            <button type="button" class="btn btn-sm btn-demo-stf" onclick="quickLogin('@stf!.Email','@stfPass')">Nhân viên</button>
                         </div>
                     }
                 </div>
             </div>
-            <p class="text-center text-muted small mt-3 mb-0">© DoMixi Drink – Nhóm 2 SD22301</p>
+            <p class="text-center small mt-3 mb-0" style="color:var(--muted)">© DoMixi Drink – Nhóm 2 SD22301</p>
         </div>
     </div>
 </div>

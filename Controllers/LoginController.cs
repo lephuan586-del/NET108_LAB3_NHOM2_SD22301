@@ -18,12 +18,25 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             _userDal = userDal;
         }
 
+        // Trang chủ theo vai trò sau đăng nhập (cả 2 action đều tồn tại)
+        private IActionResult DashboardRedirect(bool isManager)
+        {
+            return isManager
+                ? RedirectToAction("AdminDashboard", "Home")
+                : RedirectToAction("StaffDashboard", "Home");
+        }
+
         [HttpGet]
         [AllowAnonymous]
         public IActionResult Login(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
-                return LocalRedirect(string.IsNullOrEmpty(returnUrl) ? "/" : returnUrl);
+            {
+                // Đã đăng nhập: về thẳng dashboard theo vai trò (tránh loop về form login)
+                if (string.IsNullOrEmpty(returnUrl) || returnUrl == "/")
+                    return DashboardRedirect(User.IsInRole("Manager"));
+                return LocalRedirect(returnUrl);
+            }
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }
 
@@ -63,9 +76,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(new ClaimsPrincipal(identity));
 
-            if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+            // ReturnUrl mặc định/rỗng -> dashboard theo vai trò; ReturnUrl cụ thể -> về đúng trang đó
+            if (!string.IsNullOrEmpty(model.ReturnUrl) && model.ReturnUrl != "/" && Url.IsLocalUrl(model.ReturnUrl))
                 return LocalRedirect(model.ReturnUrl);
-            return RedirectToAction("Index", "Home");
+            return DashboardRedirect(user.Role);
         }
 
         [HttpPost]
@@ -74,7 +88,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         public async Task<IActionResult> Logout()
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return RedirectToAction("Index", "Home");
+            return RedirectToAction("Login", "Login");
         }
     }
 }

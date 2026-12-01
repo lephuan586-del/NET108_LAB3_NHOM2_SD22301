@@ -26,3 +26,4 @@
 - [x] Menu _Layout theo vai trò
 - [x] UI nhân viên: _LayoutStaff sidebar + StaffDashboard KPI + restyle POS
 - [x] UI admin: _LayoutAdmin + AdminDashboard KPI/biểu đồ
+- [x] Login coffee theme + login as start page
