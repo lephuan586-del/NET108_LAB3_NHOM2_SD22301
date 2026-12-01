@@ -28,17 +28,17 @@
             <div class="d-flex gap-2 mt-2">
                 <div id="memberBox" style="flex:1;min-width:0">
                     <div class="pos-mini-input mb-1">
-                        <input id="memberKey" class="form-control form-control-sm" placeholder="SĐT hoặc mã HV" />
-                        <button class="btn btn-sm btn-primary" id="btnAttachMember" type="button"><i class="bi bi-search"></i></button>
+                        <input id="memberKey" class="form-control" placeholder="SĐT hoặc mã HV" />
+                        <button class="btn btn-primary" id="btnAttachMember" type="button" title="Tra cứu"><i class="bi bi-search"></i></button>
                     </div>
-                    <div id="memberResult"><span class="text-muted small">Khách vãng lai</span></div>
+                    <div id="memberResult"><span class="pos-guest">Khách vãng lai</span></div>
                 </div>
                 <div id="cardBox" style="flex-shrink:0">
                     <div id="cardResult"></div>
                 </div>
             </div>
             <div class="mt-1">
-                <button class="btn btn-sm btn-link p-0 text-decoration-none" id="btnRegisterMember" type="button"><i class="bi bi-person-plus"></i> Đăng ký nhanh</button>
+                <button class="pos-reglink" id="btnRegisterMember" type="button"><i class="bi bi-person-plus"></i> Đăng ký nhanh</button>
             </div>
         </div>
 
@@ -76,15 +76,18 @@
 
     @* ===== BÊN PHẢI: THỰC ĐƠN ===== *@
     <section class="pos-menu">
-        <div class="pos-menu-top">
-            <div class="pos-search">
-                <i class="bi bi-search"></i>
-                <input id="drinkSearch" class="form-control" placeholder="Tìm đồ uống… (F2)" autocomplete="off" />
-                <button class="clr" id="clearSearch" type="button"><i class="bi bi-x-lg"></i></button>
+        <div class="pos-menu-head" id="posMenuHead">
+            <div class="pos-menu-top">
+                <div class="pos-search" id="posSearch">
+                    <i class="bi bi-search si"></i>
+                    <input id="drinkSearch" placeholder="Tìm đồ uống…" autocomplete="off" aria-label="Tìm đồ uống" />
+                    <kbd class="pos-kbd" id="searchKbd">F2</kbd>
+                    <button class="pos-clear" id="clearSearch" type="button" aria-label="Xóa tìm kiếm" title="Xóa (Esc)"><i class="bi bi-x-lg"></i></button>
+                </div>
+                <span class="pos-drink-count" id="drinkCount" aria-live="polite"></span>
             </div>
-            <span class="text-muted small" id="drinkCount" style="white-space:nowrap"></span>
+            <div class="pos-catbar" id="catFilter"></div>
         </div>
-        <div class="pos-catbar" id="catFilter"></div>
         <div class="pos-drink-grid" id="drinkGrid"></div>
         <div class="pos-menu-foot">
             <button class="pos-foot-btn" id="btnPromos" type="button"><i class="bi bi-tag"></i><span class="lbl">Khuyến mãi</span></button>

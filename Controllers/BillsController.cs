@@ -15,6 +15,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [HttpGet]
         public IActionResult Create()
         {
+            ViewData["PosMode"] = true;
             ViewBag.Drinks = DrinkDAL.GetActiveForSale();
             ViewBag.Cards = CardDAL.GetActive();
             ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
@@ -110,6 +111,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             ViewBag.Drinks = DrinkDAL.GetActiveForSale();
             ViewBag.Cards = CardDAL.GetActive();
             ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
+            ViewData["PosMode"] = true;
             return View();
         }
 

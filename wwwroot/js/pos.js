@@ -18,7 +18,7 @@
     const CAT_COLORS = ['#E9C9A0', '#D8BBA6', '#CFDCC4', '#E7C4CB', '#C9DDEB', '#F2DE9B'];
     const fmt = n => new Intl.NumberFormat('vi-VN').format(n || 0) + ' ₫';
     const strip = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+        .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
     const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
 
     // ---------- State ----------
@@ -173,13 +173,22 @@
     }
 
     // ---------- Render thực đơn ----------
+    // Khớp theo TỪNG TỪ (AND), không dấu, không phân biệt hoa thường
+    function matchQuery(name, q) {
+        if (!q) return true;
+        const hay = ' ' + strip(name) + ' ';
+        return q.split(' ').every(w => hay.includes(' ' + w));
+    }
+    function allMatches() {
+        const q = strip(S.query.trim());
+        return DRINKS.filter(d => matchQuery(d.name, q));
+    }
     function filteredDrinks() {
         const q = strip(S.query.trim());
         return DRINKS.filter(d => {
-            if (!d.active && d.active !== undefined && !d.active) return false;
+            if (d.active === false) return false;
             if (S.cat !== 0 && d.categoryId !== S.cat) return false;
-            if (q && !strip(d.name).includes(q)) return false;
-            return true;
+            return matchQuery(d.name, q);
         });
     }
 
@@ -190,9 +199,23 @@
 
     function renderMenu() {
         const list = filteredDrinks();
-        countEl.textContent = `${list.length} món`;
+        countEl.textContent = list.length ? `${list.length} món` : '';
         if (!list.length) {
-            drinksGrid.innerHTML = `<div class="ad-empty" style="grid-column:1/-1"><i class="bi bi-cup-straw"></i><p>${S.cat !== 0 && !S.query ? 'Loại này chưa có đồ uống' : 'Không tìm thấy đồ uống'}</p></div>`;
+            const q = strip(S.query.trim());
+            const catName = S.cat !== 0 ? (CATEGORIES.find(c => c.id === S.cat)?.name || 'danh mục này') : null;
+            if (q && catName && allMatches().length) {
+                drinksGrid.innerHTML = `<div class="ad-empty" style="grid-column:1/-1"><i class="bi bi-search"></i>
+                    <p>Không có trong ${esc(catName)}.</p>
+                    <button class="btn btn-sm btn-outline-primary" data-search-all="1">Tìm trong tất cả</button></div>`;
+            } else if (q) {
+                drinksGrid.innerHTML = `<div class="ad-empty" style="grid-column:1/-1"><i class="bi bi-search"></i>
+                    <p>Không tìm thấy “${esc(S.query.trim())}”</p>
+                    <button class="btn btn-sm btn-outline-primary" data-clear-search="1">Xóa tìm kiếm</button></div>`;
+            } else if (S.cat !== 0) {
+                drinksGrid.innerHTML = `<div class="ad-empty" style="grid-column:1/-1"><i class="bi bi-cup-straw"></i><p>Loại này chưa có đồ uống</p></div>`;
+            } else {
+                drinksGrid.innerHTML = `<div class="ad-empty" style="grid-column:1/-1"><i class="bi bi-cup-straw"></i><p>Chưa có đồ uống nào</p></div>`;
+            }
             return;
         }
         drinksGrid.innerHTML = list.map(d => {
@@ -240,8 +263,44 @@
         S.cat = +p.dataset.cat; renderCats(); renderMenu();
     });
 
-    searchEl.addEventListener('input', () => { S.query = searchEl.value; renderMenu(); });
-    $('clearSearch').addEventListener('click', () => { searchEl.value = ''; S.query = ''; renderMenu(); searchEl.focus(); });
+    // Nút trong trạng thái rỗng: "Tìm trong tất cả" / "Xóa tìm kiếm"
+    drinksGrid.addEventListener('click', e => {
+        if (e.target.closest('[data-search-all]')) { S.cat = 0; renderCats(); renderMenu(); return; }
+        if (e.target.closest('[data-clear-search]')) { clearSearch(); return; }
+    });
+
+    // ---------- Tìm kiếm ----------
+    const posSearch = $('posSearch');
+    let searchTimer = null;
+    function clearSearch() {
+        searchEl.value = ''; S.query = '';
+        posSearch.classList.remove('has-text');
+        renderMenu(); searchEl.focus();
+    }
+    searchEl.addEventListener('input', () => {
+        posSearch.classList.toggle('has-text', searchEl.value.length > 0);
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { S.query = searchEl.value; renderMenu(); }, 120);
+    });
+    searchEl.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            if (searchEl.value) { clearSearch(); }
+            else searchEl.blur();
+        } else if (e.key === 'Enter') {
+            S.query = searchEl.value;
+            const list = filteredDrinks();
+            if (list.length === 1) {
+                const d = list[0];
+                addLine({ drinkId: d.id, qty: 1, sugar: 100, ice: 'NORMAL', note: '' });
+                clearSearch();
+            }
+        }
+    });
+    $('clearSearch').addEventListener('click', clearSearch);
+
+    // Bóng đầu khu menu khi lưới đã cuộn
+    const menuHead = $('posMenuHead');
+    drinksGrid.addEventListener('scroll', () => menuHead.classList.toggle('scrolled', drinksGrid.scrollTop > 4), { passive: true });
 
     // ---------- Modal tùy chọn món ----------
     const optModalEl = $('optModal');
@@ -310,7 +369,7 @@
         const m = S.member;
         memberBox.querySelector('#memberResult').innerHTML = m ? `
             <span class="pos-chip">${esc(m.fullName)} · ${m.points} điểm<button class="x" id="memberRemove">✕</button></span>` :
-            `<span class="text-muted small">Khách vãng lai</span>`;
+            `<span class="pos-guest">Khách vãng lai</span>`;
         const rm = $('memberRemove');
         if (rm) rm.addEventListener('click', () => { S.member = null; S.pointsUsed = 0; $('pointsUsed').value = 0; renderMember(); renderPointsBox(); schedulePreview(); });
         renderPointsBox();
@@ -560,7 +619,7 @@
     document.addEventListener('keydown', e => {
         const tag = (e.target.tagName || '').toLowerCase();
         const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
-        if (e.key === 'F2') { e.preventDefault(); searchEl.focus(); searchEl.select(); }
+        if (e.key === 'F2' || (e.key === '/' && !typing)) { e.preventDefault(); searchEl.focus(); searchEl.select(); }
         else if (e.key === 'F4') { e.preventDefault(); $('btnMemberQuick').click(); }
         else if (e.key === 'F8') { e.preventDefault(); if (!IS_EDIT && !typing) btnSave.click(); else if (!typing) btnSave.click(); }
         else if (e.key === 'F9') { e.preventDefault(); if (!typing && !IS_EDIT) btnPay?.click(); }
