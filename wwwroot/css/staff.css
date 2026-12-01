@@ -277,3 +277,12 @@ img.ad-thumb { width:40px; height:40px; border-radius:8px; object-fit:cover; bac
 /* drink image safe */
 .drink-img { object-fit:cover; border-radius:8px; background:var(--surface-2); display:inline-block; vertical-align:middle; }
 .drink-img-ph { display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:linear-gradient(135deg,#F6F1EA,#EAD9C2); color:#8A5A2B; font-size:1.1rem; vertical-align:middle; }
+
+/* fixes: POS small UI */
+.pos-cart-toggle { display:none !important; }
+@media (max-width:767.98px){ .pos-cart-toggle.show { display:inline-flex !important; } }
+.pos-btn-pay, .pos-btn-pay:disabled { background:var(--brand)!important; border-color:var(--brand)!important; color:#fff!important; text-decoration:none!important; opacity:1; }
+.pos-btn-pay:disabled { opacity:.35; }
+.pos-btn-pay:hover:not(:disabled) { background:#1d120c!important; border-color:#1d120c!important; }
+.pos-foot-btn .fb-badge:empty { display:none; }
+.pos-cart-foot .pos-total-big, .pos-cart-foot .pos-total-row { text-decoration:none; }

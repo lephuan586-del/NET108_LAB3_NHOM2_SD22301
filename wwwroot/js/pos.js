@@ -119,7 +119,7 @@
     // ---------- Render giỏ ----------
     function renderCart() {
         if (!S.lines.length) {
-            linesEl.innerHTML = `<div class="pos-empty"><i class="bi bi-cup-hot"></i><p>Chưa có món nào.<br/>Chạm vào đồ uống để thêm.</p></div>`;
+            linesEl.innerHTML = `<div class="pos-empty"><i class="bi bi-cup-hot"></i><p>Chưa có món nào.<br/><small>Chạm vào đồ uống để thêm vào phiếu</small></p></div>`;
         } else {
             linesEl.innerHTML = S.lines.map((l, i) => `
                 <div class="pos-line ${i === S.selIdx ? 'sel' : ''}" data-i="${i}">
