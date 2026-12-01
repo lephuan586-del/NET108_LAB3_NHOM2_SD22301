@@ -109,6 +109,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return View(vm);
         }
 
+        public IActionResult Privacy()
+        {
+            return View();
+        }
+
         [Authorize]
         public IActionResult AccessDenied()
         {

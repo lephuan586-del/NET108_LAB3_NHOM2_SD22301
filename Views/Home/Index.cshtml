@@ -1,20 +1,8 @@
 ﻿@{
-    ViewData["Title"] = "DoMixi - Quản lý bán đồ uống";
+    ViewData["Title"] = "Home Page";
 }
-<div class="text-center py-5">
-    <h1 class="display-5"><i class="bi bi-cup-hot"></i> DoMixi</h1>
-    <p class="lead">Hệ thống quản lý bán đồ uống</p>
-    @if (User.Identity?.IsAuthenticated == true)
-    {
-        <p>Xin chào <strong>@User.Identity.Name</strong>. Chọn chức năng từ menu phía trên.</p>
-        <a href="/Bills/Create" class="btn btn-primary btn-lg">Tạo phiếu bán hàng</a>
-        @if (User.IsInRole("Manager"))
-        {
-            <a href="/Reports/Index" class="btn btn-success btn-lg">Báo cáo</a>
-        }
-    }
-    else
-    {
-        <a href="/Login/Login" class="btn btn-primary btn-lg">Đăng nhập</a>
-    }
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
 </div>
