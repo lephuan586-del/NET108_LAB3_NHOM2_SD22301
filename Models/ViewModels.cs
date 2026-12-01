@@ -276,3 +276,29 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public int UserId { get; set; }
     }
 }
+
+namespace NET108_LAB3_NHOM2_SD22301.Models
+{
+    /// <summary>Dữ liệu trang tổng quan nhân viên</summary>
+    public class StaffDashboardViewModel
+    {
+        public string UserName { get; set; } = "";
+        public DateTime Today { get; set; }
+        public int BillsToday { get; set; }
+        public int BillsYesterday { get; set; }
+        public int RevenueToday { get; set; }
+        public int RevenueYesterday { get; set; }
+        public int PendingCount { get; set; }
+        public int PendingYesterday { get; set; }
+        public int MembersToday { get; set; }
+        public int MembersYesterday { get; set; }
+        public int PaidCountToday { get; set; }
+        public int AvgPerBill { get; set; }
+        public bool ShowAvgCard { get; set; } // true = KPI4 hiển thị TB/phiếu thay vì hội viên mới
+        public List<string> SparkLabels { get; set; } = new();
+        public List<int> SparkCounts { get; set; } = new();
+        public List<int> SparkRevenue { get; set; } = new();
+        public List<DAL.BillDAL> RecentBills { get; set; } = new();
+        public List<DAL.WorkScheduleDAL> TodayShifts { get; set; } = new();
+    }
+}

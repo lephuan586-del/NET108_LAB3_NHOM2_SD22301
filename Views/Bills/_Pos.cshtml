@@ -9,60 +9,80 @@
     string saveUrl = bill == null ? "/Bills/Create" : "/Bills/Edit/" + bill.Id;
     var member = bill?.MemberId != null ? NET108_LAB3_NHOM2_SD22301.DAL.MemberDAL.GetById(bill.MemberId.Value) : null;
 }
-<div class="row">
-    <div class="col-md-7">
-        <h4>Danh sách đồ uống</h4>
-        <input type="text" id="drinkSearch" class="form-control mb-2" placeholder="Tìm nhanh đồ uống..." />
-        <div id="catFilter" class="mb-2"></div>
-        <div id="drinkList"></div>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+    <div>
+        <h1 class="page-title mb-1">@(bill == null ? "Tạo phiếu bán hàng" : $"Sửa phiếu {bill.Code}")</h1>
+        <div class="text-muted small">Chọn đồ uống bên trái, tùy chỉnh đường/đá từng món trong giỏ.</div>
     </div>
-    <div class="col-md-5">
-        <h4>Giỏ hàng @(bill != null ? $"- Sửa {bill.Code}" : "")</h4>
-
-        @* Gắn hội viên *@
-        <div class="border rounded p-2 mb-2">
-            <label class="form-label mb-1">Hội viên</label>
-            <div class="input-group input-group-sm mb-1">
-                <input id="memberKey" class="form-control" placeholder="SĐT hoặc mã HV" />
-                <button class="btn btn-outline-primary" type="button" onclick="attachMember()">Gắn</button>
-                <button class="btn btn-outline-success" type="button" onclick="openRegister()" title="Mở trang đăng ký">+</button>
+</div>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card p-3 h-100">
+            <div class="input-group mb-2">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" id="drinkSearch" class="form-control" placeholder="Tìm nhanh đồ uống..." />
             </div>
-            <div id="memberInfo"><span class="text-muted">Khách vãng lai</span></div>
+            <div id="catFilter" class="mb-2"></div>
+            <div id="drinkList"></div>
         </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card p-3 pos-cart">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-bold fs-5">Giỏ hàng</div>
+                <a href="/Bills/MyBills" class="btn btn-sm btn-outline-secondary">Hủy</a>
+            </div>
 
-        <table class="table table-sm table-bordered">
-            <thead><tr><th>Món</th><th>SL</th><th>ĐG</th><th>Tùy chọn / Ghi chú</th><th>TT</th><th></th></tr></thead>
-            <tbody id="cartBody"></tbody>
-            <tfoot>
-                <tr><th colspan="4" class="text-end">Tạm tính</th><th id="subtotal">0đ</th><th></th></tr>
-                <tr><th colspan="4" class="text-end">Tổng cộng</th><th id="total">0đ</th><th></th></tr>
-                <tr><td colspan="6" class="text-muted small" id="totalNote"></td></tr>
-            </tfoot>
-        </table>
-        <div class="mb-2" style="max-width:200px">
-            <label class="form-label">Dùng điểm</label>
-            <input id="pointsUsed" type="number" min="0" class="form-control form-control-sm" value="0" disabled />
-            @if (rule != null)
-            {
-                <small class="text-muted">Tối thiểu @rule.MinRedeemPts điểm, tối đa @rule.MaxRedeemPct%, 1 điểm = @rule.PointValue.ToString("N0")đ</small>
-            }
-        </div>
-        <div class="mb-2">
-            <label class="form-label">Thẻ (tùy chọn)</label>
-            <select id="cardId" class="form-select">
-                <option value="">-- Không dùng thẻ --</option>
-                @foreach (var c in cards)
+            @* Gắn hội viên *@
+            <div class="border rounded p-2 mb-2">
+                <label class="form-label mb-1 small">Hội viên</label>
+                <div class="input-group input-group-sm mb-1">
+                    <input id="memberKey" class="form-control" placeholder="SĐT hoặc mã HV" />
+                    <button class="btn btn-outline-primary" type="button" onclick="attachMember()">Gắn</button>
+                    <button class="btn btn-outline-success" type="button" onclick="openRegister()" title="Mở trang đăng ký">+</button>
+                </div>
+                <div id="memberInfo"><span class="text-muted">Khách vãng lai</span></div>
+            </div>
+
+            <div class="table-responsive" style="max-height:380px;overflow-y:auto">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light sticky-top"><tr><th>Món</th><th>SL</th><th>ĐG</th><th>Tùy chọn / Ghi chú</th><th>TT</th><th></th></tr></thead>
+                    <tbody id="cartBody"></tbody>
+                    <tfoot>
+                        <tr><th colspan="4" class="text-end">Tạm tính</th><th id="subtotal">0đ</th><th></th></tr>
+                        <tr><th colspan="4" class="text-end">Tổng cộng</th><th class="pos-total-big" id="total">0đ</th><th></th></tr>
+                        <tr><td colspan="6" class="text-muted small" id="totalNote"></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="row g-2 mt-1">
+                <div class="col-6">
+                    <label class="form-label small mb-1">Dùng điểm</label>
+                    <input id="pointsUsed" type="number" min="0" class="form-control form-control-sm" value="0" disabled />
+                    @if (rule != null)
+                    {
+                        <small class="text-muted">Tối thiểu @rule.MinRedeemPts điểm, tối đa @rule.MaxRedeemPct%, 1 điểm = @rule.PointValue.ToString("N0")đ</small>
+                    }
+                </div>
+                <div class="col-6">
+                    <label class="form-label small mb-1">Thẻ (tùy chọn)</label>
+                    <select id="cardId" class="form-select form-select-sm">
+                        <option value="">-- Không dùng thẻ --</option>
+                        @foreach (var c in cards)
+                        {
+                            <option value="@c.Id" selected="@(bill?.CardId == c.Id)">Thẻ @c.Code</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="d-grid gap-2 mt-3">
+                <button id="btnSave" class="btn btn-primary btn-lg">@(bill == null ? "Lưu phiếu" : "Cập nhật")</button>
+                @if (bill == null)
                 {
-                    <option value="@c.Id" selected="@(bill?.CardId == c.Id)">Thẻ @c.Code</option>
+                    <button id="btnPay" class="btn btn-success btn-lg">Thanh toán</button>
                 }
-            </select>
+            </div>
         </div>
-        <button id="btnSave" class="btn btn-primary">@(bill == null ? "Lưu phiếu" : "Cập nhật")</button>
-        @if (bill == null)
-        {
-            <button id="btnPay" class="btn btn-success">Thanh toán</button>
-        }
-        <a href="/Bills/MyBills" class="btn btn-outline-secondary">Hủy</a>
     </div>
 </div>
 
@@ -93,7 +113,7 @@
 
 @Html.AntiForgeryToken()
 <script>
-    window.DRINKS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(drinks.Select(d => new { d.Id, d.Name, d.Price, d.CategoryId, d.CategoryName })));
+    window.DRINKS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(drinks.Select(d => new { d.Id, d.Name, d.Price, d.CategoryId, d.CategoryName, d.Image })));
     window.CATEGORIES = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(cats.Select(c => new { c.Id, c.Name })));
     window.EXISTING = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(items.Select(i => new { drinkId = i.DrinkId, quantity = i.Quantity, note = i.Note, sugarLevel = i.SugarLevel, iceLevel = i.IceLevel, name = i.DrinkName, price = i.Price })));
     window.MEMBER = @(member != null ? $"{{id:{member.Id},code:'{member.Code}',fullName:'{member.FullName}',points:{member.Points}}}" : "null");

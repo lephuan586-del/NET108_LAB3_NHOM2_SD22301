@@ -32,11 +32,12 @@
             if (kw && !norm(d.name).includes(kw)) return;
             shown++;
             if (d.categoryName !== lastCat) {
-                html += `<h6 class="mt-3 mb-2 text-primary">${d.categoryName}</h6>`;
+                html += `<div class="drink-cat-head">${d.categoryName}</div>`;
                 lastCat = d.categoryName;
             }
-            html += `<button type="button" class="btn btn-outline-secondary btn-sm m-1" onclick="addDrink(${d.id})">
-                ${d.name} <b>${fmt(d.price)}</b></button>`;
+            html += `<button type="button" class="drink-tile" onclick="addDrink(${d.id})">
+                ${d.image ? `<img src="/${d.image}" alt="" loading="lazy">` : '<div style="height:74px"></div>'}
+                <span class="dt-name">${d.name}</span><span class="dt-price">${fmt(d.price)}</span></button>`;
         });
         if (shown === 0) {
             html = activeCat && !kw ? '<p class="text-muted">Loại này chưa có đồ uống</p>' : '<p class="text-muted">Không tìm thấy đồ uống</p>';

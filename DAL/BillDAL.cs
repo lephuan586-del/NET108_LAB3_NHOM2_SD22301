@@ -497,5 +497,50 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 new List<object> { status, (object?)cancelReason ?? DBNull.Value, (object?)paymentMethod ?? DBNull.Value, (object?)cashReceived ?? DBNull.Value, id });
             return rows > 0;
         }
+
+        // ===== Thống kê nhanh cho dashboard nhân viên =====
+
+        /// <summary>Số phiếu của 1 nhân viên trong ngày (null status = mọi trạng thái)</summary>
+        public static int CountByUserDate(int userId, DateTime date, string? status = null)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM bills WHERE user_id=@1 AND CAST(created_at AS date)=@2 AND (@3 IS NULL OR status=@3)",
+                new List<object> { userId, date, (object?)status ?? DBNull.Value });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Tổng doanh thu PAID của 1 nhân viên trong ngày</summary>
+        public static int RevenueByUserDate(int userId, DateTime date)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT ISNULL(SUM(total),0) FROM bills WHERE user_id=@1 AND CAST(created_at AS date)=@2 AND status='PAID'",
+                new List<object> { userId, date });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Số phiếu PENDING đang chờ thanh toán của 1 nhân viên</summary>
+        public static int CountPendingByUser(int userId)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM bills WHERE user_id=@1 AND status='PENDING'",
+                new List<object> { userId });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Thống kê 7 ngày gần nhất: (ngày, số phiếu, doanh thu PAID) của 1 nhân viên</summary>
+        public static List<(DateTime Day, int Count, int Revenue)> DailyStats7(int userId)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                @"SELECT CAST(created_at AS date) AS d, COUNT(*) AS c,
+                    ISNULL(SUM(CASE WHEN status='PAID' THEN total ELSE 0 END),0) AS rev
+                  FROM bills
+                  WHERE user_id=@1 AND created_at >= DATEADD(day,-6,CAST(GETDATE() AS date))
+                  GROUP BY CAST(created_at AS date)",
+                new List<object> { userId });
+            List<(DateTime, int, int)> list = new List<(DateTime, int, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["c"]), Convert.ToInt32(row["rev"])));
+            return list;
+        }
     }
 }

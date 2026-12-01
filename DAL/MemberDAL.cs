@@ -225,5 +225,14 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 new List<object> { anonPhone, id });
             return rows > 0;
         }
+
+        /// <summary>Số hội viên đăng ký trong ngày</summary>
+        public static int CountJoinedOn(DateTime date)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM members WHERE CAST(joined_at AS date)=@1",
+                new List<object> { date });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
     }
 }
