@@ -13,6 +13,12 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [HttpGet]
         public IActionResult Index(DateTime? from, DateTime? to)
         {
+            // Chưa chọn ngày -> mặc định 30 ngày gần nhất
+            if (!from.HasValue && !to.HasValue)
+            {
+                to = DateTime.Today;
+                from = to.Value.AddDays(-29);
+            }
             if (from.HasValue && to.HasValue && from > to)
             {
                 TempData["Error"] = "Từ ngày không được lớn hơn đến ngày";
@@ -126,7 +132,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return (newM, mRev, wRev, pE, pU, top);
         }
 
-        private (int Revenue, int BillCount, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)? GetReportData(DateTime? from, DateTime? to)
+        private (int Revenue, int BillCount, int Cancelled, int AvgPerBill, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)? GetReportData(DateTime? from, DateTime? to)
         {
             List<object> ps = new List<object>
             {
@@ -134,11 +140,22 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 (object?)to ?? DBNull.Value
             };
             string dateWhere = "(@1 IS NULL OR b.created_at >= @1) AND (@2 IS NULL OR b.created_at < DATEADD(day,1,@2)) AND b.status = 'PAID'";
+            string dateWhereAll = "(@1 IS NULL OR b.created_at >= @1) AND (@2 IS NULL OR b.created_at < DATEADD(day,1,@2))";
 
             var dtSum = DBUtil.queryDataTable($"SELECT ISNULL(SUM(total),0) AS revenue, COUNT(*) AS cnt FROM bills b WHERE {dateWhere}", ps);
             int revenue = Convert.ToInt32(dtSum.Rows[0]["revenue"]);
             int billCount = Convert.ToInt32(dtSum.Rows[0]["cnt"]);
             if (billCount == 0) return null;
+
+            var dtCanc = DBUtil.queryDataTable($"SELECT COUNT(*) AS c FROM bills b WHERE {dateWhereAll} AND b.status='CANCELLED'", ps);
+            int cancelled = Convert.ToInt32(dtCanc.Rows[0]["c"]);
+            int avg = billCount > 0 ? revenue / billCount : 0;
+
+            // Doanh thu theo ngày trong kỳ
+            var dtDay = DBUtil.queryDataTable($@"SELECT CAST(b.created_at AS date) AS d, SUM(b.total) AS rev
+                FROM bills b WHERE {dateWhere} GROUP BY CAST(b.created_at AS date) ORDER BY d", ps);
+            var daily = dtDay.Rows.Cast<System.Data.DataRow>().Select(r =>
+                (Convert.ToDateTime(r["d"]), Convert.ToInt32(r["rev"]))).ToList();
 
             var dtTop = DBUtil.queryDataTable($@"SELECT TOP 5 d.name, SUM(bd.quantity) AS qty, SUM(bd.quantity*bd.price) AS revenue
                 FROM bill_details bd JOIN bills b ON b.id = bd.bill_id JOIN drinks d ON d.id = bd.drink_id
@@ -152,7 +169,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var staff = dtStaff.Rows.Cast<System.Data.DataRow>().Select(r =>
                 (r["name"].ToString() ?? "", Convert.ToInt32(r["revenue"]))).ToList();
 
-            return (revenue, billCount, top, staff);
+            return (revenue, billCount, cancelled, avg, daily, top, staff);
         }
     }
 }

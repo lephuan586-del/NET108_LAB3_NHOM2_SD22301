@@ -19,7 +19,7 @@
                 <tr><th>Email</th><td>@(m.Email ?? "-")</td></tr>
                 <tr><th>Ngày sinh</th><td>@(m.Birthday?.ToString("dd/MM/yyyy") ?? "-")</td></tr>
                 <tr><th>Điểm hiện có</th><td><strong>@m.Points</strong></td></tr>
-                <tr><th>Tổng chi tiêu</th><td>@m.TotalSpent.ToString("N0")đ</td></tr>
+                <tr><th>Tổng chi tiêu</th><td>@m.TotalSpent.ToVnd()</td></tr>
                 <tr><th>Ngày tham gia</th><td>@m.JoinedAt.ToString("dd/MM/yyyy")</td></tr>
                 <tr><th>Trạng thái</th><td>@(m.Active ? "Hoạt động" : "Đã khóa")</td></tr>
             </table>

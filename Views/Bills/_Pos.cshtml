@@ -61,7 +61,7 @@
                     <input id="pointsUsed" type="number" min="0" class="form-control form-control-sm" value="0" disabled />
                     @if (rule != null)
                     {
-                        <small class="text-muted">Tối thiểu @rule.MinRedeemPts điểm, tối đa @rule.MaxRedeemPct%, 1 điểm = @rule.PointValue.ToString("N0")đ</small>
+                        <small class="text-muted">Tối thiểu @rule.MinRedeemPts điểm, tối đa @rule.MaxRedeemPct%, 1 điểm = @rule.PointValue.ToVnd()</small>
                     }
                 </div>
                 <div class="col-6">

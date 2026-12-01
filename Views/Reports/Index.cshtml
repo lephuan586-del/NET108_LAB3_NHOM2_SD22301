@@ -1,74 +1,195 @@
 @{
-    ViewData["Title"] = "Báo cáo thống kê";
-    var report = ViewBag.ReportData as (int Revenue, int BillCount, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)?;
+    ViewData["Title"] = "Báo cáo doanh thu";
+    var report = ViewBag.ReportData as (int Revenue, int BillCount, int Cancelled, int AvgPerBill, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)?;
+    var fromStr = ViewBag.From?.ToString("yyyy-MM-dd") ?? "";
+    var toStr = ViewBag.To?.ToString("yyyy-MM-dd") ?? "";
+    int staffMax = report?.ByStaff.Count > 0 ? report.Value.ByStaff.Max(s => s.Revenue) : 1;
+    int drinkMax = report?.TopDrinks.Count > 0 ? report.Value.TopDrinks.Max(t => t.Revenue) : 1;
 }
-<h4>Báo cáo thống kê</h4>
-<form method="get" class="row g-2 mb-3">
-    <div class="col-auto"><label class="form-label">Từ ngày</label><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
-    <div class="col-auto"><label class="form-label">Đến ngày</label><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
-    <div class="col-auto align-self-end">
-        <button class="btn btn-primary">Xem báo cáo</button>
-        <a class="btn btn-success" href="/Reports/ExportCsv?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")">Xuất CSV</a>
+
+<div class="ad-page-header">
+    <div>
+        <h1>Báo cáo doanh thu</h1>
+        <div class="ad-sub">Thống kê hóa đơn đã thanh toán theo khoảng thời gian</div>
     </div>
-</form>
+</div>
+
+@* ===== Thanh lọc ===== *@
+<div class="ad-card ad-toolbar mb-4">
+    <form method="get" class="d-flex flex-wrap gap-2 align-items-end w-100">
+        <div>
+            <label class="form-label mb-1">Từ ngày</label>
+            <input type="date" name="from" class="form-control" value="@fromStr" />
+        </div>
+        <div>
+            <label class="form-label mb-1">Đến ngày</label>
+            <input type="date" name="to" class="form-control" value="@toStr" />
+        </div>
+        <div class="btn-group btn-group-sm align-self-end">
+            <button type="button" class="btn btn-outline-secondary" onclick="setRange(0)">Hôm nay</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setRange(7)">7 ngày</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setRange(30)">30 ngày</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setRange('month')">Tháng này</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setRange('prev')">Tháng trước</button>
+        </div>
+        <div class="ms-auto d-flex gap-2">
+            <button class="btn btn-primary"><i class="bi bi-search me-1"></i>Xem báo cáo</button>
+            <a class="btn btn-outline-secondary" href="/Reports/ExportCsv?from=@fromStr&to=@toStr"><i class="bi bi-download me-1"></i>Xuất CSV</a>
+        </div>
+    </form>
+</div>
 
 @if (report != null)
 {
-    <div class="row mb-3">
-        <div class="col-md-4"><div class="card text-center p-3"><h6>Tổng doanh thu</h6><h4>@report.Value.Revenue.ToString("N0")đ</h4></div></div>
-        <div class="col-md-4"><div class="card text-center p-3"><h6>Số hóa đơn (PAID)</h6><h4>@report.Value.BillCount</h4></div></div>
+    var r = report.Value;
+    @* ===== KPI ===== *@
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3"><div class="ad-kpi"><div class="kpi-label">Tổng doanh thu</div><div class="kpi-value">@r.Revenue.ToVnd()</div><div class="small text-muted">@ViewBag.From?.ToString("dd/MM") – @ViewBag.To?.ToString("dd/MM/yyyy")</div></div></div>
+        <div class="col-6 col-xl-3"><div class="ad-kpi"><div class="kpi-label">Số hóa đơn đã thanh toán</div><div class="kpi-value">@r.BillCount</div><div class="small text-muted">phiếu PAID</div></div></div>
+        <div class="col-6 col-xl-3"><div class="ad-kpi"><div class="kpi-label">Trung bình / hóa đơn</div><div class="kpi-value">@r.AvgPerBill.ToVnd()</div><div class="small text-muted">giá trị TB</div></div></div>
+        <div class="col-6 col-xl-3"><div class="ad-kpi"><div class="kpi-label">Hóa đơn đã hủy</div><div class="kpi-value">@r.Cancelled</div><div class="small text-muted">trong kỳ</div></div></div>
     </div>
-    <div class="row">
-        <div class="col-md-6">
-            <h5>Top 5 đồ uống bán chạy</h5>
-            <table class="table table-sm table-striped">
-                <thead><tr><th>Đồ uống</th><th>SL</th><th>Doanh thu</th></tr></thead>
-                <tbody>
-                    @foreach (var t in report.Value.TopDrinks)
-                    {
-                        <tr><td>@t.Name</td><td>@t.Qty</td><td>@t.Revenue.ToString("N0")đ</td></tr>
-                    }
-                </tbody>
-            </table>
+
+    @* ===== Biểu đồ ===== *@
+    <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+            <div class="ad-card h-100">
+                <div class="ad-card-body">
+                    <div class="ad-card-title mb-1">Doanh thu theo ngày</div>
+                    <div class="ad-card-sub mb-2">Chỉ tính hóa đơn đã thanh toán</div>
+                    <div class="ad-chart-box" style="height:280px"><canvas id="dailyChart"></canvas></div>
+                </div>
+            </div>
         </div>
-        <div class="col-md-6">
-            <h5>Doanh thu theo nhân viên</h5>
-            <table class="table table-sm table-striped">
-                <thead><tr><th>Nhân viên</th><th>Doanh thu</th></tr></thead>
-                <tbody>
-                    @foreach (var s in report.Value.ByStaff)
+        <div class="col-lg-5">
+            <div class="ad-card h-100">
+                <div class="ad-card-body">
+                    <div class="ad-card-title mb-1">Doanh thu theo nhân viên</div>
+                    <div class="ad-card-sub mb-3">Tỷ trọng trong kỳ</div>
+                    @if (r.ByStaff.Count == 0)
                     {
-                        <tr><td>@s.Name</td><td>@s.Revenue.ToString("N0")đ</td></tr>
+                        <div class="ad-empty"><i class="bi bi-people"></i><p>Không có dữ liệu</p></div>
                     }
-                </tbody>
-            </table>
+                    else
+                    {
+                        <div class="ad-chart-box" style="height:280px"><canvas id="staffChart"></canvas></div>
+                    }
+                </div>
+            </div>
         </div>
     </div>
-    <h5 class="mt-3">Biểu đồ doanh thu theo nhân viên</h5>
-    <canvas id="staffChart" height="100"></canvas>
+
+    @* ===== Bảng ===== *@
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="ad-card h-100">
+                <div class="ad-card-body">
+                    <div class="ad-card-title mb-3">Top 5 đồ uống bán chạy</div>
+                    @if (r.TopDrinks.Count == 0)
+                    {
+                        <div class="ad-empty"><i class="bi bi-cup-straw"></i><p>Không có dữ liệu</p></div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>#</th><th>Đồ uống</th><th class="text-end">SL</th><th class="text-end">Doanh thu</th></tr></thead>
+                            <tbody>
+                            @{ int rank = 0; }
+                            @foreach (var t in r.TopDrinks)
+                            {
+                                rank++;
+                                <tr>
+                                    <td class="text-muted">@rank</td>
+                                    <td>
+                                        <div>@t.Name</div>
+                                        <div class="ad-progress mt-1" style="width:120px"><div style="width:@(t.Revenue * 100 / drinkMax)%"></div></div>
+                                    </td>
+                                    <td class="text-end">@t.Qty</td>
+                                    <td class="text-end fw-semibold">@t.Revenue.ToVnd()</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="ad-card h-100">
+                <div class="ad-card-body">
+                    <div class="ad-card-title mb-3">Doanh thu theo nhân viên</div>
+                    @if (r.ByStaff.Count == 0)
+                    {
+                        <div class="ad-empty"><i class="bi bi-person-badge"></i><p>Không có dữ liệu</p></div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>Nhân viên</th><th class="text-end">Doanh thu</th><th class="text-end">Tỷ trọng</th></tr></thead>
+                            <tbody>
+                            @foreach (var s in r.ByStaff)
+                            {
+                                <tr>
+                                    <td>@s.Name</td>
+                                    <td class="text-end fw-semibold">@s.Revenue.ToVnd()</td>
+                                    <td class="text-end"><span class="ad-chip neutral">@((int)Math.Round(s.Revenue * 100.0 / r.Revenue))%</span></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 }
 else
 {
-    <div class="alert alert-info">Không có dữ liệu</div>
+    <div class="ad-card"><div class="ad-empty"><i class="bi bi-inbox"></i><p>Không có dữ liệu trong khoảng ngày đã chọn</p></div></div>
 }
 
 @section Scripts {
+<script>
+    function setRange(v) {
+        const f = document.querySelector('input[name=from]'), t = document.querySelector('input[name=to]');
+        const now = new Date();
+        const iso = d => d.toISOString().slice(0, 10);
+        let from, to;
+        if (v === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); to = now; }
+        else if (v === 'prev') { from = new Date(now.getFullYear(), now.getMonth() - 1, 1); to = new Date(now.getFullYear(), now.getMonth(), 0); }
+        else { to = now; from = new Date(now.getTime() - (v - 1) * 86400000); if (v === 0) from = now; }
+        f.value = iso(from); t.value = iso(to);
+        f.closest('form').submit();
+    }
     @if (report != null)
     {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-            const ctx = document.getElementById('staffChart');
-            new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Name))),
-                    datasets: [{
-                        label: 'Doanh thu',
-                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Revenue))),
-                        backgroundColor: 'rgba(54,162,235,0.6)'
-                    }]
-                }
-            });
-        </script>
+        <text>
+        const dayLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.Daily.Select(d => d.Day.ToString("dd/MM"))));
+        const dayData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.Daily.Select(d => d.Revenue)));
+        const staffLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Name)));
+        const staffData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(report.Value.ByStaff.Select(s => s.Revenue)));
+        const gridColor = '#F0EDE8';
+
+        new Chart(document.getElementById('dailyChart'), {
+            type: 'line',
+            data: { labels: dayLabels, datasets: [{ data: dayData, borderColor: '#B8732E', backgroundColor: 'rgba(184,115,46,.15)', fill: true, tension: .25, pointRadius: 0, borderWidth: 2 }] },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y.toLocaleString('vi-VN') + ' ₫' } } },
+                scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 12, font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: v => (v / 1000) + 'k', font: { size: 10 } } } }
+            }
+        });
+        const st = document.getElementById('staffChart');
+        if (st) new Chart(st, {
+            type: 'bar',
+            data: { labels: staffLabels, datasets: [{ data: staffData, backgroundColor: '#B8732E', borderRadius: 6, barThickness: 22 }] },
+            options: {
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x.toLocaleString('vi-VN') + ' ₫' } } },
+                scales: { x: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: v => (v / 1000) + 'k', font: { size: 10 } } }, y: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+            }
+        });
+        </text>
     }
+</script>
 }

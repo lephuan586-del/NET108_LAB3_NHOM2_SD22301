@@ -26,7 +26,7 @@ else
                 <tr>
                     <td>@b.Code</td>
                     <td>@b.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                    <td>@b.Total.ToString("N0")đ</td>
+                    <td>@b.Total.ToVnd()</td>
                     <td>@b.PointsUsed</td>
                     <td>@b.PointsEarned</td>
                     <td>@(b.Status == "PAID" ? "Đã thanh toán" : b.Status == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán")</td>

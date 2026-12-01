@@ -2,9 +2,9 @@
 @{
     ViewData["Title"] = "Quản lý nhân viên";
 }
-<div class="d-flex justify-content-between align-items-center">
-    <h4>Quản lý nhân viên</h4>
-    <a href="/Users/Create" class="btn btn-primary">Thêm mới</a>
+<div class="ad-page-header">
+    <div><h1>Quản lý nhân viên</h1><div class="ad-sub">Tài khoản và phân quyền nhân sự</div></div>
+    <div class="ad-actions"><a href="/Users/Create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Thêm mới</a></div>
 </div>
 <form method="get" class="row g-2 mb-3">
     <div class="col-auto"><input type="text" name="keyword" class="form-control" placeholder="Tìm theo tên/email/phone" value="@ViewBag.Keyword" /></div>

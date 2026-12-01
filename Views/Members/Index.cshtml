@@ -2,8 +2,8 @@
 @{
     ViewData["Title"] = "Quản lý hội viên";
 }
-<div class="d-flex justify-content-between align-items-center">
-    <h4>Quản lý hội viên (@ViewBag.Total hội viên)</h4>
+<div class="ad-page-header">
+    <div><h1>Quản lý hội viên</h1><div class="ad-sub">@ViewBag.Total hội viên</div></div>
 </div>
 <form method="get" class="row g-2 mb-3">
     <div class="col-auto"><input type="text" name="keyword" class="form-control" placeholder="Tên/SĐT/mã" value="@ViewBag.Keyword" /></div>
@@ -27,7 +27,7 @@
                 <td>@m.Phone</td>
                 <td>@m.Email</td>
                 <td>@m.Points</td>
-                <td>@m.TotalSpent.ToString("N0")đ</td>
+                <td>@m.TotalSpent.ToVnd()</td>
                 <td>@(m.Active ? "Hoạt động" : "Đã khóa")</td>
                 <td>
                     <a href="/Members/History/@m.Id" class="btn btn-sm btn-info">Lịch sử</a>

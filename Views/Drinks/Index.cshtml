@@ -3,9 +3,9 @@
     ViewData["Title"] = "Đồ uống";
     var cats = (List<NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL>)ViewBag.Categories;
 }
-<div class="d-flex justify-content-between align-items-center">
-    <h4>Đồ uống</h4>
-    <a href="/Drinks/Create" class="btn btn-primary">Thêm mới</a>
+<div class="ad-page-header">
+    <div><h1>Đồ uống</h1><div class="ad-sub">Quản lý thực đơn đồ uống</div></div>
+    <div class="ad-actions"><a href="/Drinks/Create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Thêm mới</a></div>
 </div>
 <form method="get" class="row g-2 mb-3">
     <div class="col-auto"><input type="text" name="name" class="form-control" placeholder="Tìm theo tên" value="@ViewBag.Name" /></div>
@@ -29,7 +29,7 @@
                 <td>@(d.Image != null ? Html.Raw($"<img src=\"/{d.Image}\" style=\"width:40px;height:40px;object-fit:cover\">") : "-")</td>
                 <td>@d.Name</td>
                 <td>@d.CategoryName</td>
-                <td>@d.Price.ToString("N0")đ</td>
+                <td>@d.Price.ToVnd()</td>
                 <td>@(d.Active ? "Đang bán" : "Ngừng bán")</td>
                 <td>
                     <a href="/Drinks/Edit/@d.Id" class="btn btn-sm btn-warning">Sửa</a>

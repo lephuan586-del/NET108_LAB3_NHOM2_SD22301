@@ -12,7 +12,7 @@
     <tbody>
         @foreach (var d in drinks)
         {
-            <tr><td>@d.Name</td><td>@d.Price.ToString("N0")đ</td><td>@(d.Active ? "Đang bán" : "Ngừng bán")</td></tr>
+            <tr><td>@d.Name</td><td>@d.Price.ToVnd()</td><td>@(d.Active ? "Đang bán" : "Ngừng bán")</td></tr>
         }
     </tbody>
 </table>

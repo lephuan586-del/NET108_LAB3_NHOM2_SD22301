@@ -2,7 +2,9 @@
 @{
     ViewData["Title"] = "Quản lý hóa đơn";
 }
-<h4>Quản lý hóa đơn (@ViewBag.Total phiếu)</h4>
+<div class="ad-page-header">
+    <div><h1>Quản lý hóa đơn</h1><div class="ad-sub">@ViewBag.Total phiếu</div></div>
+</div>
 <form method="get" class="row g-2 mb-3">
     <div class="col-auto"><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
     <div class="col-auto"><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
@@ -37,7 +39,7 @@
                 <td>@b.Code</td>
                 <td>@b.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                 <td>@b.StaffName</td>
-                <td>@b.Total.ToString("N0")đ</td>
+                <td>@b.Total.ToVnd()</td>
                 <td>@(b.PaymentMethod ?? "-")</td>
                 <td>@(b.Status == "PAID" ? "Đã thanh toán" : b.Status == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán")</td>
                 <td><a href="/AdminBills/Details/@b.Id" class="btn btn-sm btn-info">Xem</a></td>
