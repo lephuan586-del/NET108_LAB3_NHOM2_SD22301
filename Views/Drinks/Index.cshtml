@@ -26,7 +26,10 @@
         @foreach (var d in Model)
         {
             <tr>
-                <td>@(d.Image != null ? Html.Raw($"<img src=\"/{d.Image}\" style=\"width:40px;height:40px;object-fit:cover\">") : "-")</td>
+                <td style="text-align:center">
+                    @{ ViewData["Image"] = d.Image; ViewData["Name"] = d.Name; ViewData["Size"] = 44; }
+                    <partial name="_DrinkImage" />
+                </td>
                 <td>@d.Name</td>
                 <td>@d.CategoryName</td>
                 <td>@d.Price.ToVnd()</td>

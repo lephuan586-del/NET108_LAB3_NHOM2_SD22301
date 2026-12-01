@@ -220,7 +220,10 @@
         }
         drinksGrid.innerHTML = list.map(d => {
             const q = qtyInCart(d.id);
-            const img = d.image ? `<img src="${d.image}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;ph&quot;><i class=&quot;bi bi-cup-hot&quot;></i></div>'">` : `<div class="ph"><i class="bi bi-cup-hot"></i></div>`;
+            const src = d.image ? (/^https?:/i.test(d.image) ? d.image : '/' + d.image.replace(/^\/+/, '')) : null;
+            const img = src
+                ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="posImgErr(this)" data-fb="${esc(d.seed || '')}">`
+                : `<div class="ph"><i class="bi bi-cup-hot"></i></div>`;
             return `<button class="pos-drink" data-id="${d.id}" title="${esc(d.name)}">
                 ${img}
                 ${q ? `<span class="qty-badge">${q}</span>` : ''}
@@ -241,6 +244,14 @@
         addLine({ drinkId: d.id, qty: 1, sugar: 100, ice: 'NORMAL', note: '' });
         flashBadge(d.id);
     });
+
+    // Fallback ảnh: online/local -> bản sao seed -> placeholder (không bao giờ icon vỡ)
+    window.posImgErr = function (img) {
+        if (img.dataset && img.dataset.fb && !img.dataset.tried) {
+            img.dataset.tried = '1'; img.src = img.dataset.fb; return;
+        }
+        img.outerHTML = '<div class="ph"><i class="bi bi-cup-hot"></i></div>';
+    };
 
     function flashBadge(id) {
         const el = drinksGrid.querySelector(`.pos-drink[data-id="${id}"] .qty-badge`);

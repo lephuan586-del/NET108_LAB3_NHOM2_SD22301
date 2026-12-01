@@ -11,7 +11,11 @@
     @if (!string.IsNullOrEmpty(Model.CurrentImage))
     {
         <input type="hidden" asp-for="CurrentImage" />
-        <p>Ảnh hiện tại: <img src="/@Model.CurrentImage" style="width:80px;height:80px;object-fit:cover" /></p>
+        <div class="mb-3">
+            <label class="form-label">Ảnh hiện tại</label><br />
+            @{ ViewData["Image"] = Model.CurrentImage; ViewData["Name"] = Model.Name; ViewData["Size"] = 96; }
+            <partial name="_DrinkImage" />
+        </div>
     }
     <div class="mb-3">
         <label asp-for="CategoryId" class="form-label"></label>
@@ -40,6 +44,13 @@
     <div class="mb-3">
         <label asp-for="Image" class="form-label">Ảnh (jpg/png/webp, tối đa 2MB)</label>
         <input asp-for="Image" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+        <span asp-validation-for="Image" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="ImageUrl" class="form-label">Hoặc dán liên kết ảnh (https://…)</label>
+        <input asp-for="ImageUrl" type="url" class="form-control" placeholder="https://…" maxlength="500" />
+        <span asp-validation-for="ImageUrl" class="text-danger"></span>
+        <div id="imgUrlPreview" class="mt-2"></div>
     </div>
     <div class="form-check mb-3">
         <input asp-for="Active" class="form-check-input" />
@@ -48,4 +59,24 @@
     <button class="btn btn-primary">Lưu</button>
     <a href="/Drinks/Index" class="btn btn-outline-secondary">Hủy</a>
 </form>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const url = document.getElementById('ImageUrl');
+            const box = document.getElementById('imgUrlPreview');
+            if (!url || !box) return;
+            url.addEventListener('input', () => {
+                const v = url.value.trim();
+                box.innerHTML = '';
+                if (!v) return;
+                const img = document.createElement('img');
+                img.style.cssText = 'width:96px;height:96px;object-fit:cover;border-radius:8px';
+                img.alt = 'Xem trước';
+                img.onerror = () => { box.innerHTML = '<span class="text-danger small">Không tải được ảnh từ liên kết này</span>'; };
+                img.onload = () => { box.innerHTML = ''; box.appendChild(img); };
+                img.src = v;
+            });
+        })();
+    </script>
+}

@@ -273,3 +273,7 @@ img.ad-thumb { width:40px; height:40px; border-radius:8px; object-fit:cover; bac
 .stf-toast { min-width:260px; max-width:360px; background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--success); border-radius:var(--radius); box-shadow:var(--shadow-md); padding:.8rem 1rem; display:flex; gap:.6rem; font-size:.875rem; animation:toastin .25s ease; }
 .stf-toast.error { border-left-color:var(--danger); }
 @keyframes toastin { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }
+
+/* drink image safe */
+.drink-img { object-fit:cover; border-radius:8px; background:var(--surface-2); display:inline-block; vertical-align:middle; }
+.drink-img-ph { display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:linear-gradient(135deg,#F6F1EA,#EAD9C2); color:#8A5A2B; font-size:1.1rem; vertical-align:middle; }

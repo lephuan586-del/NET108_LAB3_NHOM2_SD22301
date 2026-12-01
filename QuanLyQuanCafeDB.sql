@@ -41,7 +41,7 @@ CREATE TABLE drinks (
     category_id INT NOT NULL FOREIGN KEY REFERENCES categories(id),
     name        NVARCHAR(250) NOT NULL,
     price       INT NOT NULL CHECK (price > 0), -- giá bán hiện tại (đồng)
-    image       NVARCHAR(250) NULL,
+    image       NVARCHAR(500) NULL,
     description NVARCHAR(MAX) NULL,
     active      BIT NOT NULL DEFAULT 1          -- 1 = đang bán, 0 = ngừng bán
 );
@@ -239,20 +239,20 @@ GO
 
 -- ---------- drinks ----------
 INSERT INTO drinks (category_id, name, price, image, description, active) VALUES
-(1, N'Cà phê đen',        20000, N'images/ca-phe-den.jpg',      N'Cà phê phin đậm đà, không đường',               1),
-(1, N'Cà phê sữa',        25000, N'images/ca-phe-sua.jpg',      N'Cà phê phin pha cùng sữa đặc',                  1),
-(1, N'Bạc xỉu',           29000, N'images/bac-xiu.jpg',         N'Nhiều sữa, ít cà phê, vị ngọt béo',             1),
-(2, N'Trà đào cam sả',    35000, N'images/tra-dao-cam-sa.jpg',  N'Trà đen, đào miếng, cam tươi và sả',            1),
-(2, N'Trà vải',           32000, N'images/tra-vai.jpg',         N'Trà hoa nhài kết hợp vải thiều',                1),
-(2, N'Trà chanh',         25000, N'images/tra-chanh.jpg',       N'Trà chanh giải khát truyền thống',              1),
-(3, N'Sinh tố bơ',        40000, N'images/sinh-to-bo.jpg',      N'Bơ sáp xay sữa đặc, béo mịn',                   1),
-(3, N'Sinh tố xoài',      38000, N'images/sinh-to-xoai.jpg',    N'Xoài cát chín xay cùng sữa chua',               1),
-(3, N'Sinh tố dâu',       38000, N'images/sinh-to-dau.jpg',     N'Dâu tây tươi xay cùng sữa chua',                1),
-(4, N'Nước ép cam',       35000, N'images/nuoc-ep-cam.jpg',     N'Cam vắt nguyên chất, không đường',              1),
-(4, N'Nước ép dưa hấu',   30000, N'images/nuoc-ep-dua-hau.jpg', N'Dưa hấu tươi mát lạnh',                         1),
-(5, N'Matcha đá xay',     45000, N'images/matcha-da-xay.jpg',   N'Matcha Nhật xay đá, phủ kem tươi',              1),
-(5, N'Cookie đá xay',     45000, N'images/cookie-da-xay.jpg',   N'Bánh cookie xay đá, phủ kem tươi',              1),
-(5, N'Cacao đá xay',      42000, N'images/cacao-da-xay.jpg',    N'Cacao xay đá (hiện ngừng kinh doanh)',          0);
+(1, N'Cà phê đen',        20000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Iced%20Coffee%20(Unsplash).jpg?width=400',      N'Cà phê phin đậm đà, không đường',               1),
+(1, N'Cà phê sữa',        25000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Cafe%20Latte.jpg?width=400',      N'Cà phê phin pha cùng sữa đặc',                  1),
+(1, N'Bạc xỉu',           29000, N'https://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%A1c%20x%E1%BB%89u%20%C4%91%C3%A1.png?width=400',         N'Nhiều sữa, ít cà phê, vị ngọt béo',             1),
+(2, N'Trà đào cam sả',    35000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Peach%20iced%20tea.jpg?width=400',  N'Trà đen, đào miếng, cam tươi và sả',            1),
+(2, N'Trà vải',           32000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Lychee%20tea.jpg?width=400',         N'Trà hoa nhài kết hợp vải thiều',                1),
+(2, N'Trà chanh',         25000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Lemon%20Iced%20Tea%201.JPG?width=400',       N'Trà chanh giải khát truyền thống',              1),
+(3, N'Sinh tố bơ',        40000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Avocado%20shake.jpg?width=400',      N'Bơ sáp xay sữa đặc, béo mịn',                   1),
+(3, N'Sinh tố xoài',      38000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Mango%20smoothie%20homemade.jpg?width=400',    N'Xoài cát chín xay cùng sữa chua',               1),
+(3, N'Sinh tố dâu',       38000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Strawberry%20smoothie.jpg?width=400',     N'Dâu tây tươi xay cùng sữa chua',                1),
+(4, N'Nước ép cam',       35000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Orange%20juice%20(Unsplash).jpg?width=400',     N'Cam vắt nguyên chất, không đường',              1),
+(4, N'Nước ép dưa hấu',   30000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Watermelon%20juice%20in%20a%20glass.jpg?width=400', N'Dưa hấu tươi mát lạnh',                         1),
+(5, N'Matcha đá xay',     45000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Matcha%20green%20tea%20latte%20art.jpg?width=400',   N'Matcha Nhật xay đá, phủ kem tươi',              1),
+(5, N'Cookie đá xay',     45000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Chocolate%20Milkshake.jpg?width=400',   N'Bánh cookie xay đá, phủ kem tươi',              1),
+(5, N'Cacao đá xay',      42000, N'https://commons.wikimedia.org/wiki/Special:FilePath/Iced%20Mocha%20-%20Ikigai%202025-07-11.jpg?width=400',    N'Cacao xay đá (hiện ngừng kinh doanh)',          0);
 GO
 
 -- ---------- users ----------

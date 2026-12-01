@@ -46,7 +46,13 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
                 return View("Form", model);
             }
-            string? img = FileUtil.SaveImage(model.Image, "drinks", _env);
+            string? img = ResolveDrinkImage(model, null, out string? imgError);
+            if (imgError != null)
+            {
+                ModelState.AddModelError("ImageUrl", imgError);
+                ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active).ToList();
+                return View("Form", model);
+            }
             new DrinkDAL
             {
                 CategoryId = model.CategoryId,
@@ -85,15 +91,15 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active || c.Id == old.CategoryId).ToList();
                 return View("Form", model);
             }
-            string? img = model.Image != null ? FileUtil.SaveImage(model.Image, "drinks", _env) : old.Image;
-            if (model.Image != null && img == null)
+            string? img = ResolveDrinkImage(model, old.Image, out string? imgError);
+            if (imgError != null)
             {
-                TempData["Error"] = "Ảnh không hợp lệ (chỉ jpg/png/webp, tối đa 2MB)";
+                ModelState.AddModelError("ImageUrl", imgError);
                 ViewBag.Categories = CategoryDAL.GetAll();
                 return View("Form", model);
             }
-            // Xóa ảnh cũ nếu đổi ảnh mới
-            if (model.Image != null && img != null && img != old.Image) FileUtil.DeleteImage(old.Image, _env);
+            // Xóa ảnh cũ (file local) nếu đổi sang ảnh mới
+            if (img != old.Image) FileUtil.DeleteImage(old.Image, _env);
 
             old.CategoryId = model.CategoryId;
             old.Name = model.Name.Trim();
@@ -135,6 +141,30 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Msg"] = "Đã xóa đồ uống";
             }
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>
+        /// Ưu tiên: file upload &gt; liên kết ảnh http(s) &gt; ảnh hiện tại.
+        /// </summary>
+        private string? ResolveDrinkImage(DrinkFormViewModel model, string? currentImage, out string? error)
+        {
+            error = null;
+            if (model.Image != null && model.Image.Length > 0)
+            {
+                var img = FileUtil.SaveImage(model.Image, "drinks", _env);
+                if (img == null) { error = "Ảnh không hợp lệ (chỉ jpg/png/webp, tối đa 2MB)"; return null; }
+                return img;
+            }
+            if (!string.IsNullOrWhiteSpace(model.ImageUrl))
+            {
+                var u = model.ImageUrl.Trim();
+                if (Uri.TryCreate(u, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+                    return u;
+                error = "Liên kết ảnh phải là URL http(s) hợp lệ";
+                return null;
+            }
+            return currentImage;
         }
 
         private bool ValidateDrink(DrinkFormViewModel m, int excludeId, out string error)

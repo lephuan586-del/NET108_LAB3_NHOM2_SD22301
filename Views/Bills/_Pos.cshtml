@@ -11,6 +11,7 @@
     string saveUrl = bill == null ? "/Bills/Create" : "/Bills/Edit/" + bill.Id;
     var member = bill?.MemberId != null ? NET108_LAB3_NHOM2_SD22301.DAL.MemberDAL.GetById(bill.MemberId.Value) : null;
     var promos = NET108_LAB3_NHOM2_SD22301.DAL.PromotionDAL.GetActiveNow();
+    var imgEnv = Context.RequestServices.GetService(typeof(IWebHostEnvironment)) as IWebHostEnvironment;
     var jsonOpts = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
 }
 <div class="pos-wrap">
@@ -194,7 +195,7 @@
 
 @Html.AntiForgeryToken()
 <script>
-    window.DRINKS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(drinks.Select(d => new { d.Id, d.Name, d.Price, d.CategoryId, d.CategoryName, d.Image, d.Active }), jsonOpts));
+    window.DRINKS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(drinks.Select(d => new { d.Id, d.Name, d.Price, d.CategoryId, d.CategoryName, d.Image, d.Active, seed = imgEnv != null ? NET108_LAB3_NHOM2_SD22301.Utils.ImageHelper.SeedPath(d.Name, imgEnv) : null }), jsonOpts));
     window.CATEGORIES = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(cats.Select(c => new { c.Id, c.Name }), jsonOpts));
     window.CARDS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(cards.Select(c => new { c.Id, c.Code }), jsonOpts));
     window.EXISTING = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(items.Select(i => new { drinkId = i.DrinkId, quantity = i.Quantity, note = i.Note, sugarLevel = i.SugarLevel, iceLevel = i.IceLevel, name = i.DrinkName, price = i.Price })));

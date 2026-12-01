@@ -257,3 +257,7 @@ img.ad-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover;
 /* bo sọc xám mac dinh cua table-striped */
 .admin-shell .table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-bg: transparent; }
 .admin-shell .table-striped > tbody > tr:nth-of-type(odd) { --bs-table-accent-bg: transparent; }
+
+/* drink image safe */
+.drink-img { object-fit:cover; border-radius:8px; background:var(--surface-2,#FAFAF9); display:inline-block; vertical-align:middle; }
+.drink-img-ph { display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:linear-gradient(135deg,#F6F1EA,#EAD9C2); color:#8A5A2B; font-size:1.1rem; vertical-align:middle; }

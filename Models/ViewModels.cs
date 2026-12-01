@@ -150,6 +150,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public string? Description { get; set; }
         public bool Active { get; set; } = true;
         public Microsoft.AspNetCore.Http.IFormFile? Image { get; set; }
+        [Url(ErrorMessage = "Liên kết ảnh không hợp lệ")]
+        [StringLength(500, ErrorMessage = "Liên kết ảnh quá dài")]
+        public string? ImageUrl { get; set; }
         public string? CurrentImage { get; set; }
     }
 
