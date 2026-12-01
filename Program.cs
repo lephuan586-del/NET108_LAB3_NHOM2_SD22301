@@ -16,6 +16,7 @@ builder.Services.AddTransient<DrinkDAL>();
 builder.Services.AddTransient<CardDAL>();
 builder.Services.AddTransient<BillDAL>();
 builder.Services.AddTransient<BillDetailDAL>();
+builder.Services.AddTransient<MemberDAL>();
 
 // Xác thực bằng Cookie
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
