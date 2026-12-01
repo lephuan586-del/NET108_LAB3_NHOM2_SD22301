@@ -324,8 +324,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public int StatusPending { get; set; }
         public int StatusCancelled { get; set; }
         public int StatusTotal => StatusPaid + StatusPending + StatusCancelled;
+        public int Days { get; set; } = 30;
         public List<DAL.BillDAL> RecentBills { get; set; } = new();
         public List<(string Name, int Qty)> TopDrinks { get; set; } = new();
+        public List<(string Name, int Revenue)> RevByStaff { get; set; } = new();
+        public Dictionary<string, int> PayMethods { get; set; } = new();
         public List<string> StaffToday { get; set; } = new();
         public List<string> SparkLabels { get; set; } = new();
         public List<int> SparkRevenue { get; set; } = new();

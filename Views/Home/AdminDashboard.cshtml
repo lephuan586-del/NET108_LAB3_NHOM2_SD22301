@@ -1,203 +1,291 @@
 @model NET108_LAB3_NHOM2_SD22301.Models.AdminDashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
-    string Vnd(int n) => n.ToString("N0") + "đ";
-    string Pct(int now, int prev)
+    string Vnd(int n) => n.ToVnd();
+    string Chip(int now, int prev)
     {
-        if (prev == 0) return now > 0 ? "+100%" : "—";
+        if (prev == 0) return "<span class=\"ad-chip flat\">Chưa có dữ liệu kỳ trước</span>";
         int p = (int)Math.Round((now - prev) * 100.0 / prev);
-        return (p >= 0 ? "+" : "") + p + "%";
+        return p >= 0
+            ? $"<span class=\"ad-chip up\"><i class=\"bi bi-arrow-up\"></i> {p}%</span>"
+            : $"<span class=\"ad-chip down\"><i class=\"bi bi-arrow-down\"></i> {-p}%</span>";
     }
-    string TrendCls(int now, int prev) => prev == 0 ? "text-muted" : (now >= prev ? "text-success" : "text-danger");
-    int topMax = Model.TopDrinks.Count == 0 ? 1 : Model.TopDrinks.Max(x => x.Qty);
+    var payTotal = Model.PayMethods.Values.Sum();
+    var payColors = new Dictionary<string, string> { ["CASH"] = "#2E7D4F", ["TRANSFER"] = "#2F6FB5", ["CARD"] = "#B8732E" };
+    var payLabels = new Dictionary<string, string> { ["CASH"] = "Tiền mặt", ["TRANSFER"] = "Chuyển khoản", ["CARD"] = "Thẻ" };
+    int topRevMax = Model.RevByStaff.Count == 0 ? 1 : Model.RevByStaff.Max(x => x.Revenue);
 }
 
-<div class="mb-4">
-    <h1 class="page-title mb-1">Tổng quan kinh doanh</h1>
-    <div class="text-muted">Theo dõi doanh thu và hoạt động quán theo thời gian thực</div>
+<div class="ad-page-header">
+    <div>
+        <h1>Tổng quan kinh doanh</h1>
+        <div class="ad-sub">Doanh thu và hoạt động của quán hôm nay, @Model.Today.ToString("dd/MM/yyyy")</div>
+    </div>
+    <div class="ad-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="/Reports/Index"><i class="bi bi-graph-up me-1"></i>Xem báo cáo</a>
+    </div>
 </div>
 
+@* ===== KPI ===== *@
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-cash-stack"></i></span>
+        <div class="ad-kpi">
+            <div class="kpi-top">
                 <div>
-                    <div class="text-muted small">Doanh thu hôm nay</div>
+                    <div class="kpi-label">Doanh thu hôm nay</div>
                     <div class="kpi-value">@Vnd(Model.RevenueToday)</div>
-                    <div class="small @TrendCls(Model.RevenueToday, Model.RevenueYesterday)"><i class="bi bi-arrow-up-right"></i> @Pct(Model.RevenueToday, Model.RevenueYesterday) so với hôm qua</div>
+                    <div>@Html.Raw(Chip(Model.RevenueToday, Model.RevenueYesterday))</div>
                 </div>
+                <span class="kpi-icon" style="background:var(--success-soft);color:var(--success)"><i class="bi bi-cash-stack"></i></span>
             </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkRevenue)" height="36"></canvas>
+            <div class="kpi-spark"><canvas data-series="@string.Join(",", Model.SparkRevenue)" data-color="var(--success)"></canvas></div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-receipt"></i></span>
+        <div class="ad-kpi">
+            <div class="kpi-top">
                 <div>
-                    <div class="text-muted small">Hóa đơn hôm nay</div>
+                    <div class="kpi-label">Hóa đơn hôm nay</div>
                     <div class="kpi-value">@Model.BillsToday</div>
-                    <div class="small @TrendCls(Model.BillsToday, Model.BillsYesterday)"><i class="bi bi-arrow-up-right"></i> @Pct(Model.BillsToday, Model.BillsYesterday) so với hôm qua</div>
+                    <div>@Html.Raw(Chip(Model.BillsToday, Model.BillsYesterday))</div>
                 </div>
+                <span class="kpi-icon" style="background:var(--info-soft);color:var(--info)"><i class="bi bi-receipt"></i></span>
             </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkRevenue)" height="36"></canvas>
+            <div class="kpi-spark"><canvas data-series="@string.Join(",", Model.SparkRevenue)" data-color="var(--info)"></canvas></div>
         </div>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon" style="background:#fff4e0;color:#b26a00"><i class="bi bi-hourglass-split"></i></span>
+        <a class="ad-kpi text-decoration-none" href="/AdminBills/Index?status=PENDING" style="color:inherit">
+            <div class="kpi-top">
                 <div>
-                    <div class="text-muted small">Hóa đơn chờ thanh toán</div>
+                    <div class="kpi-label">Chờ thanh toán</div>
                     <div class="kpi-value">@Model.PendingCount</div>
                     <div class="small text-muted">@Model.PendingYesterday phiếu chờ hôm qua</div>
                 </div>
+                <span class="kpi-icon" style="background:var(--warning-soft);color:var(--warning)"><i class="bi bi-hourglass-split"></i></span>
             </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkRevenue)" height="36"></canvas>
-        </div>
+            <div class="kpi-spark"><canvas data-series="@string.Join(",", Model.SparkRevenue)" data-color="var(--warning)"></canvas></div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-people"></i></span>
+        <div class="ad-kpi">
+            <div class="kpi-top">
                 <div>
-                    <div class="text-muted small">Hội viên mới 7 ngày</div>
+                    <div class="kpi-label">Hội viên mới 7 ngày</div>
                     <div class="kpi-value">@Model.Members7d</div>
-                    <div class="small @TrendCls(Model.Members7d, Model.MembersPrev7d)"><i class="bi bi-arrow-up-right"></i> @Pct(Model.Members7d, Model.MembersPrev7d) so với 7 ngày trước</div>
+                    <div>@Html.Raw(Chip(Model.Members7d, Model.MembersPrev7d))</div>
                 </div>
+                <span class="kpi-icon" style="background:var(--accent-soft);color:var(--accent)"><i class="bi bi-people"></i></span>
             </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkRevenue)" height="36"></canvas>
+            <div class="kpi-spark"><canvas data-series="@string.Join(",", Model.SparkRevenue)" data-color="var(--accent)"></canvas></div>
         </div>
     </div>
 </div>
 
+@* ===== Row 2: doanh thu N ngay + donut trang thai ===== *@
 <div class="row g-3 mb-4">
     <div class="col-lg-8">
-        <div class="card p-3 h-100">
-            <div class="fw-bold mb-1">Doanh thu 30 ngày</div>
-            <div class="text-muted small mb-2">Chỉ tính hóa đơn đã thanh toán</div>
-            @if (Model.Rev30Data.All(v => v == 0))
-            {
-                <p class="text-muted my-4 text-center">Chưa có dữ liệu</p>
-            }
-            else
-            {
-                <div style="height:260px"><canvas id="revChart"></canvas></div>
-            }
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                        <div class="ad-card-title">Doanh thu @Model.Days ngày</div>
+                        <div class="ad-card-sub">Chỉ tính hóa đơn đã thanh toán · Tổng: <b>@Vnd(Model.Rev30Data.Sum())</b></div>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        @foreach (var d in new[] { 7, 30, 90 })
+                        {
+                            <a class="btn @(Model.Days == d ? "btn-primary" : "btn-outline-secondary")" href="/Home/AdminDashboard?days=@d">@d ngày</a>
+                        }
+                    </div>
+                </div>
+                @if (Model.Rev30Data.All(v => v == 0))
+                {
+                    <div class="ad-empty"><i class="bi bi-graph-up"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    <div class="ad-chart-box" style="height:300px"><canvas id="revChart"></canvas></div>
+                }
+            </div>
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card p-3 h-100">
-            <div class="fw-bold mb-1">Trạng thái hóa đơn</div>
-            <div class="text-muted small mb-2">@Model.StatusTotal phiếu</div>
-            @if (Model.StatusTotal == 0)
-            {
-                <p class="text-muted my-4 text-center">Chưa có dữ liệu</p>
-            }
-            else
-            {
-                <div class="donut-wrap">
-                    <canvas id="statusDonut"></canvas>
-                    <div class="donut-center"><b>@Model.StatusTotal</b><small class="text-muted">tổng phiếu</small></div>
-                </div>
-                <ul class="list-unstyled mt-3 mb-0 small">
-                    <li class="d-flex justify-content-between py-1"><span><span class="dot on"></span> Đã thanh toán</span><b>@Model.StatusPaid (@((Model.StatusPaid * 100 / Model.StatusTotal))%)</b></li>
-                    <li class="d-flex justify-content-between py-1"><span><span class="dot" style="background:var(--warn)"></span> Chờ thanh toán</span><b>@Model.StatusPending (@((Model.StatusPending * 100 / Model.StatusTotal))%)</b></li>
-                    <li class="d-flex justify-content-between py-1"><span><span class="dot" style="background:var(--danger)"></span> Đã hủy</span><b>@Model.StatusCancelled (@((Model.StatusCancelled * 100 / Model.StatusTotal))%)</b></li>
-                </ul>
-            }
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="ad-card-title mb-1">Trạng thái hóa đơn</div>
+                <div class="ad-card-sub mb-2">@Model.StatusTotal phiếu</div>
+                @if (Model.StatusTotal == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-pie-chart"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    <div class="ad-chart-box mx-auto" style="height:220px;max-width:220px"><canvas id="statusDonut"></canvas></div>
+                    <ul class="list-unstyled mt-3 mb-0 small">
+                        <li class="d-flex justify-content-between py-1"><span><span class="ad-status paid me-1">PAID</span> Đã thanh toán</span><b>@Model.StatusPaid (@((Model.StatusPaid * 100 / Model.StatusTotal))%)</b></li>
+                        <li class="d-flex justify-content-between py-1"><span><span class="ad-status pending me-1">PENDING</span> Chờ thanh toán</span><b>@Model.StatusPending (@((Model.StatusPending * 100 / Model.StatusTotal))%)</b></li>
+                        <li class="d-flex justify-content-between py-1"><span><span class="ad-status cancelled me-1">CANCELLED</span> Đã hủy</span><b>@Model.StatusCancelled (@((Model.StatusCancelled * 100 / Model.StatusTotal))%)</b></li>
+                    </ul>
+                }
+            </div>
         </div>
     </div>
 </div>
 
+@* ===== Row 3: hoa don gan day + top mon ===== *@
 <div class="row g-3 mb-4">
-    @if (Model.StaffToday.Count > 0)
-    {
-        <div class="col-12">
-            <div class="card p-3">
-                <div class="fw-bold mb-2"><i class="bi bi-person-badge"></i> Nhân viên trực hôm nay</div>
-                <div class="d-flex flex-wrap gap-2">
-                    @foreach (var n in Model.StaffToday)
-                    {
-                        <span class="badge text-bg-light border">@n</span>
-                    }
-                </div>
-            </div>
-        </div>
-    }
     <div class="col-lg-7">
-        <div class="card p-3 h-100">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <div class="fw-bold">Hóa đơn gần đây</div>
-                <a href="/AdminBills/Index" class="btn btn-sm btn-outline-primary">Xem tất cả</a>
-            </div>
-            @if (Model.RecentBills.Count == 0)
-            {
-                <p class="text-muted mb-0">Chưa có dữ liệu</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Mã phiếu</th><th>Nhân viên</th><th class="text-end">Tổng</th><th>Trạng thái</th><th>Giờ</th><th></th></tr></thead>
-                        <tbody>
-                        @foreach (var b in Model.RecentBills)
-                        {
-                            var badge = b.Status == "PAID" ? "bg-success" : b.Status == "PENDING" ? "bg-warning text-dark" : "bg-danger";
-                            var stLabel = b.Status == "PAID" ? "Đã TT" : b.Status == "PENDING" ? "Chờ TT" : "Đã hủy";
-                            <tr>
-                                <td><b>@b.Code</b></td>
-                                <td>@(b.StaffName ?? "-")</td>
-                                <td class="text-end">@Vnd(b.Total)</td>
-                                <td><span class="badge @badge">@stLabel</span></td>
-                                <td class="text-muted small">@b.CreatedAt.ToString("HH:mm dd/MM")</td>
-                                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/AdminBills/Details/@b.Id">Xem</a></td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="ad-card-title">Hóa đơn gần đây</div>
+                    <a href="/AdminBills/Index" class="btn btn-sm btn-outline-secondary">Xem tất cả</a>
                 </div>
-            }
+                @if (Model.RecentBills.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-receipt"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>Mã phiếu</th><th>Nhân viên</th><th>Thời gian</th><th>TT</th><th class="text-end">Tổng</th><th>Trạng thái</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var b in Model.RecentBills)
+                            {
+                                var st = b.Status == "PAID" ? "paid" : b.Status == "PENDING" ? "pending" : "cancelled";
+                                var stLabel = b.Status == "PAID" ? "Đã TT" : b.Status == "PENDING" ? "Chờ TT" : "Đã hủy";
+                                <tr class="ad-row-link" onclick="location.href='/AdminBills/Details/@b.Id'">
+                                    <td><b>@b.Code</b></td>
+                                    <td>@(b.StaffName ?? "-")</td>
+                                    <td class="text-muted small">@b.CreatedAt.ToVnDateTime()</td>
+                                    <td class="small text-muted">@(b.PaymentMethod ?? "—")</td>
+                                    <td class="text-end fw-semibold">@Vnd(b.Total)</td>
+                                    <td><span class="ad-status @st">@stLabel</span></td>
+                                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/AdminBills/Details/@b.Id" onclick="event.stopPropagation()"><i class="bi bi-eye"></i></a></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
         </div>
     </div>
     <div class="col-lg-5">
-        <div class="card p-3 h-100">
-            <div class="fw-bold mb-3">Top đồ uống bán chạy <small class="text-muted fw-normal">(30 ngày)</small></div>
-            @if (Model.TopDrinks.Count == 0)
-            {
-                <p class="text-muted mb-0">Chưa có dữ liệu</p>
-            }
-            else
-            {
-                <ul class="list-unstyled mb-0">
-                    @foreach (var t in Model.TopDrinks)
-                    {
-                        <li class="mb-3">
-                            <div class="d-flex justify-content-between small mb-1"><span>@t.Name</span><b>@t.Qty</b></div>
-                            <div class="progress" style="height:8px"><div class="progress-bar" style="width:@(t.Qty * 100 / topMax)%"></div></div>
-                        </li>
-                    }
-                </ul>
-            }
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="ad-card-title mb-1">Đồ uống bán chạy</div>
+                <div class="ad-card-sub mb-3">30 ngày gần nhất</div>
+                @if (Model.TopDrinks.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-cup-straw"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    int maxQ = Model.TopDrinks.Max(x => x.Qty);
+                    int rank = 0;
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var t in Model.TopDrinks)
+                        {
+                            rank++;
+                            <li class="mb-3">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span><b class="text-muted me-1">#@rank</b> @t.Name</span><b>@t.Qty</b>
+                                </div>
+                                <div class="ad-progress"><div style="width:@(t.Qty * 100 / maxQ)%"></div></div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ===== Row 4: doanh thu theo NV + phuong thuc TT + truc hom nay ===== *@
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="ad-card-title mb-1">Doanh thu theo nhân viên</div>
+                <div class="ad-card-sub mb-3">@Model.Days ngày · chỉ phiếu đã thanh toán</div>
+                @if (Model.RevByStaff.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-people"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var s in Model.RevByStaff)
+                        {
+                            <li class="mb-2">
+                                <div class="d-flex justify-content-between small mb-1"><span>@(s.Name ?? "-")</span><b>@Vnd(s.Revenue)</b></div>
+                                <div class="ad-progress"><div style="width:@(s.Revenue * 100 / topRevMax)%"></div></div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="ad-card-title mb-1">Phương thức thanh toán</div>
+                <div class="ad-card-sub mb-2">Phiếu đã thanh toán</div>
+                @if (payTotal == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-credit-card"></i><p>Chưa có dữ liệu</p></div>
+                }
+                else
+                {
+                    <div class="ad-chart-box mx-auto" style="height:180px;max-width:180px"><canvas id="payDonut"></canvas></div>
+                    <ul class="list-unstyled mt-2 mb-0 small">
+                        @foreach (var kv in payLabels)
+                        {
+                            var c = Model.PayMethods.GetValueOrDefault(kv.Key);
+                            if (c > 0) { <li class="d-flex justify-content-between py-1"><span>@kv.Value</span><b>@c (@(c * 100 / payTotal)%)</b></li> }
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="ad-card h-100">
+            <div class="ad-card-body">
+                <div class="ad-card-title mb-1"><i class="bi bi-person-badge"></i> Nhân viên trực hôm nay</div>
+                <div class="ad-card-sub mb-2">@Model.Today.ToString("dd/MM/yyyy")</div>
+                @if (Model.StaffToday.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-calendar-x"></i><p>Không có phân công</p></div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var n in Model.StaffToday)
+                        {
+                            <span class="badge text-bg-light border">@n</span>
+                        }
+                    </div>
+                }
+            </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
 <script>
-    const labels30 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rev30Labels));
-    const data30 = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rev30Data));
     const sparkLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SparkLabels));
-    const sparkData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SparkRevenue));
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#00a651';
-    const gridColor = 'rgba(128,140,135,.15)';
-
-    // Sparkline KPI
-    document.querySelectorAll('.spark').forEach(cv => {
+    const accent = '#B8732E';
+    // Sparkline KPI: chieu cao co dinh 44px, khong truc
+    document.querySelectorAll('.kpi-spark canvas').forEach(cv => {
+        const data = (cv.dataset.series || '').split(',').map(Number);
         new Chart(cv, {
             type: 'line',
-            data: { labels: sparkLabels, datasets: [{ data: sparkData, borderColor: accent, backgroundColor: 'rgba(0,166,81,.12)', fill: true, tension: .35, pointRadius: 0, borderWidth: 1.5 }] },
+            data: { labels: sparkLabels, datasets: [{ data, borderColor: cv.dataset.color || accent, backgroundColor: 'transparent', tension: .3, pointRadius: 0, borderWidth: 1.5 }] },
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } } }
         });
     });
@@ -205,17 +293,17 @@
     const revEl = document.getElementById('revChart');
     if (revEl) {
         const ctx = revEl.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 0, 260);
-        grad.addColorStop(0, 'rgba(0,166,81,.30)'); grad.addColorStop(1, 'rgba(0,166,81,0)');
+        const grad = ctx.createLinearGradient(0, 0, 0, 300);
+        grad.addColorStop(0, 'rgba(184,115,46,.22)'); grad.addColorStop(1, 'rgba(184,115,46,0)');
         new Chart(revEl, {
             type: 'line',
-            data: { labels: labels30, datasets: [{ data: data30, borderColor: accent, backgroundColor: grad, fill: true, tension: .4, pointRadius: 0, borderWidth: 2 }] },
+            data: { labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rev30Labels)), datasets: [{ data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rev30Data)), borderColor: accent, backgroundColor: grad, fill: true, tension: .25, pointRadius: 0, borderWidth: 2 }] },
             options: {
                 responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y.toLocaleString('vi-VN') + 'đ' } } },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y.toLocaleString('vi-VN') + ' ₫' } } },
                 scales: {
-                    x: { grid: { display: false }, ticks: { maxTicksLimit: 10, font: { size: 10 } } },
-                    y: { grid: { color: gridColor }, ticks: { callback: v => (v / 1000) + 'k', font: { size: 10 } } }
+                    x: { grid: { display: false }, ticks: { maxTicksLimit: 12, font: { size: 10 } } },
+                    y: { beginAtZero: true, grid: { color: '#F0EDE8' }, ticks: { callback: v => (v / 1000) + 'k', font: { size: 10 } } }
                 }
             }
         });
@@ -225,10 +313,21 @@
     if (donutEl) {
         new Chart(donutEl, {
             type: 'doughnut',
-            data: {
-                labels: ['Đã thanh toán', 'Chờ thanh toán', 'Đã hủy'],
-                datasets: [{ data: [@Model.StatusPaid, @Model.StatusPending, @Model.StatusCancelled], backgroundColor: ['#00a651', '#f09a00', '#e5000f'], borderWidth: 0, hoverOffset: 6 }]
-            },
+            data: { labels: ['Đã thanh toán', 'Chờ thanh toán', 'Đã hủy'], datasets: [{ data: [@Model.StatusPaid, @Model.StatusPending, @Model.StatusCancelled], backgroundColor: ['#2E7D4F', '#C77D0A', '#C62828'], borderWidth: 0, hoverOffset: 6 }] },
+            options: { cutout: '70%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed + ' phiếu' } } } }
+        });
+    }
+
+    const payEl = document.getElementById('payDonut');
+    if (payEl) {
+        const pm = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PayMethods));
+        const order = ['CASH', 'TRANSFER', 'CARD'];
+        const labels = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', CARD: 'Thẻ' };
+        const colors = { CASH: '#2E7D4F', TRANSFER: '#2F6FB5', CARD: '#B8732E' };
+        const keys = order.filter(k => pm[k]);
+        new Chart(payEl, {
+            type: 'doughnut',
+            data: { labels: keys.map(k => labels[k]), datasets: [{ data: keys.map(k => pm[k]), backgroundColor: keys.map(k => colors[k]), borderWidth: 0, hoverOffset: 6 }] },
             options: { cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed + ' phiếu' } } } }
         });
     }

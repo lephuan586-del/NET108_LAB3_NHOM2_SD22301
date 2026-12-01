@@ -603,5 +603,31 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 list.Add((row["name"].ToString() ?? "", Convert.ToInt32(row["qty"])));
             return list;
         }
+
+        /// <summary>Doanh thu PAID theo nhân viên trong N ngày: (tên, doanh thu)</summary>
+        public static List<(string Name, int Revenue)> RevenueByStaff(int days)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                $@"SELECT TOP 8 u.full_name AS n, SUM(b.total) AS rev
+                  FROM bills b JOIN users u ON u.id = b.user_id
+                  WHERE b.status='PAID' AND b.created_at >= DATEADD(day,-{days - 1},CAST(GETDATE() AS date))
+                  GROUP BY u.full_name ORDER BY rev DESC",
+                null);
+            List<(string, int)> list = new List<(string, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((row["n"].ToString() ?? "", Convert.ToInt32(row["rev"])));
+            return list;
+        }
+
+        /// <summary>Đếm hóa đơn PAID theo phương thức thanh toán</summary>
+        public static Dictionary<string, int> PaymentMethodCounts()
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                "SELECT ISNULL(payment_method,'') AS m, COUNT(*) AS c FROM bills WHERE status='PAID' GROUP BY payment_method", null);
+            var d = new Dictionary<string, int>();
+            foreach (DataRow row in dt.Rows)
+                d[row["m"].ToString() ?? ""] = Convert.ToInt32(row["c"]);
+            return d;
+        }
     }
 }

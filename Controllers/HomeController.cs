@@ -22,16 +22,18 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         // Tổng quan quản lý: KPI + biểu đồ doanh thu + top món + nhân viên trực
         [Authorize(Policy = "ManagerOnly")]
-        public IActionResult AdminDashboard()
+        public IActionResult AdminDashboard(int days = 30)
         {
+            if (days != 7 && days != 30 && days != 90) days = 30;
             var today = DateTime.Today;
             var yesterday = today.AddDays(-1);
 
-            var rev30 = BillDAL.DailyRevenue(30);
+            var revN = BillDAL.DailyRevenue(days);
             var status = BillDAL.StatusCounts();
             var vm = new AdminDashboardViewModel
             {
                 Today = today,
+                Days = days,
                 RevenueToday = BillDAL.RevenueByDate(today),
                 RevenueYesterday = BillDAL.RevenueByDate(yesterday),
                 BillsToday = BillDAL.CountBills(today),
@@ -44,8 +46,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 StatusPaid = status.GetValueOrDefault("PAID"),
                 StatusPending = status.GetValueOrDefault("PENDING"),
                 StatusCancelled = status.GetValueOrDefault("CANCELLED"),
-                RecentBills = BillDAL.Search(null, null, null, null, null, null, null).Take(5).ToList(),
+                RecentBills = BillDAL.Search(null, null, null, null, null, null, null).Take(8).ToList(),
                 TopDrinks = BillDAL.TopDrinks(30),
+                RevByStaff = BillDAL.RevenueByStaff(days),
+                PayMethods = BillDAL.PaymentMethodCounts(),
                 StaffToday = WorkScheduleDAL.Search(today, null).Select(s => s.UserName ?? "").Where(n => n != "").Distinct().ToList()
             };
 
@@ -58,9 +62,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 vm.SparkRevenue.Add(daily7.FirstOrDefault(x => x.Day == day).Revenue);
             }
 
-            // Nhãn + dữ liệu đủ 30 ngày cho biểu đồ vùng
-            var map = rev30.ToDictionary(x => x.Day, x => x.Revenue);
-            for (int i = 29; i >= 0; i--)
+            // Nhan + du lieu du N ngay cho bieu do vung
+            var map = revN.ToDictionary(x => x.Day, x => x.Revenue);
+            for (int i = days - 1; i >= 0; i--)
             {
                 var day = today.AddDays(-i);
                 vm.Rev30Labels.Add(day.ToString("dd/MM"));
