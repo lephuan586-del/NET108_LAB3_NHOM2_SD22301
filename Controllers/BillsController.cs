@@ -206,14 +206,103 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return View(bill);
         }
 
+        // Xem trước tổng tiền cho màn hình POS (không lưu)
+        [HttpPost]
+        public IActionResult Preview([FromBody] CreateBillRequest req)
+        {
+            var details = BuildDetails(req.Items, out string error);
+            if (details == null) return BadRequest(new { ok = false, message = error });
+
+            int subtotal = details.Sum(d => d.Quantity * d.Price);
+
+            MemberDAL? member = null;
+            if (req.MemberId.HasValue)
+            {
+                member = MemberDAL.GetById(req.MemberId.Value);
+                if (member == null || !member.Active)
+                    return BadRequest(new { ok = false, message = "Hội viên không tồn tại hoặc đã bị khóa" });
+            }
+
+            var promoResult = PromotionDAL.GetBestForOrder(subtotal);
+            int discount = promoResult?.Discount ?? 0;
+
+            var rule = PointRuleDAL.GetCurrent();
+            int pointsUsed = 0;
+            string? pointError = null;
+            int maxPoints = 0;
+            if (member != null && rule != null && rule.PointValue > 0)
+            {
+                int byPct = (subtotal - discount) * rule.MaxRedeemPct / 100 / rule.PointValue;
+                maxPoints = Math.Max(0, Math.Min(member.Points, byPct));
+            }
+            if (member != null && req.PointsUsed > 0)
+            {
+                if (rule == null) pointError = "Chưa cấu hình quy tắc điểm";
+                else if (req.PointsUsed < rule.MinRedeemPts) pointError = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm";
+                else if (req.PointsUsed > member.Points) pointError = "Số điểm vượt quá điểm hiện có";
+                else if (req.PointsUsed * rule.PointValue > (subtotal - discount) * rule.MaxRedeemPct / 100)
+                    pointError = $"Điểm dùng vượt quá {rule.MaxRedeemPct}% giá trị đơn";
+                else pointsUsed = req.PointsUsed;
+            }
+
+            int pointValue = rule?.PointValue ?? 0;
+            int total = Math.Max(0, subtotal - discount - pointsUsed * pointValue);
+            return Ok(new
+            {
+                ok = true,
+                subtotal,
+                discount,
+                promoId = promoResult?.Promo.Id,
+                promoName = promoResult?.Promo.Name,
+                pointsUsed,
+                pointsValue = pointsUsed * pointValue,
+                maxPoints,
+                pointError,
+                total
+            });
+        }
+
+        // JSON danh sách phiếu PENDING của tôi (drawer POS)
+        [HttpGet]
+        public IActionResult PendingJson()
+        {
+            var bills = BillDAL.Search(null, null, AuthUtil.UserId(User), null, null, "PENDING", null);
+            return Json(new
+            {
+                items = bills.Take(20).Select(b => new
+                {
+                    b.Id, b.Code, b.Total, status = b.Status,
+                    time = b.CreatedAt.ToString("HH:mm dd/MM"),
+                    count = BillDetailDAL.GetByBillId(b.Id).Sum(d => d.Quantity)
+                })
+            });
+        }
+
+        // JSON hóa đơn của tôi hôm nay (drawer POS)
+        [HttpGet]
+        public IActionResult TodayJson()
+        {
+            var today = DateTime.Today;
+            var bills = BillDAL.Search(today, null, AuthUtil.UserId(User), null, null, null, null);
+            return Json(new
+            {
+                items = bills.Take(20).Select(b => new
+                {
+                    b.Id, b.Code, b.Total, status = b.Status,
+                    time = b.CreatedAt.ToString("HH:mm"),
+                    count = BillDetailDAL.GetByBillId(b.Id).Sum(d => d.Quantity)
+                })
+            });
+        }
+
         // UC08: hóa đơn của tôi
         [HttpGet]
-        public IActionResult MyBills(DateTime? from, DateTime? to, string? code, int page = 1)
+        public IActionResult MyBills(DateTime? from, DateTime? to, string? code, string? status, int page = 1)
         {
-            var bills = BillDAL.Search(from, to, AuthUtil.UserId(User), null, null, null, code);
+            var bills = BillDAL.Search(from, to, AuthUtil.UserId(User), null, null, status, code);
             int total = bills.Count;
             var paged = bills.Skip((page - 1) * PageSize).Take(PageSize).ToList();
-            ViewBag.From = from; ViewBag.To = to; ViewBag.Code = code;
+            ViewBag.From = from; ViewBag.To = to; ViewBag.Code = code; ViewBag.Status = status;
             ViewBag.Page = page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize); ViewBag.Total = total;
             return View(paged);
         }
