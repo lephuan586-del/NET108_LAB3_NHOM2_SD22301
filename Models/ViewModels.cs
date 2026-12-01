@@ -302,3 +302,33 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public List<DAL.WorkScheduleDAL> TodayShifts { get; set; } = new();
     }
 }
+
+namespace NET108_LAB3_NHOM2_SD22301.Models
+{
+    /// <summary>Dữ liệu trang dashboard quản lý</summary>
+    public class AdminDashboardViewModel
+    {
+        public DateTime Today { get; set; }
+        public int RevenueToday { get; set; }
+        public int RevenueYesterday { get; set; }
+        public int BillsToday { get; set; }
+        public int BillsYesterday { get; set; }
+        public int PendingCount { get; set; }
+        public int PendingYesterday { get; set; }
+        public int Members7d { get; set; }
+        public int MembersPrev7d { get; set; }
+        public int ActiveDrinks { get; set; }
+        public List<string> Rev30Labels { get; set; } = new();
+        public List<int> Rev30Data { get; set; } = new();
+        public int StatusPaid { get; set; }
+        public int StatusPending { get; set; }
+        public int StatusCancelled { get; set; }
+        public int StatusTotal => StatusPaid + StatusPending + StatusCancelled;
+        public List<DAL.BillDAL> RecentBills { get; set; } = new();
+        public List<(string Name, int Qty)> TopDrinks { get; set; } = new();
+        public List<string> StaffToday { get; set; } = new();
+        public List<string> SparkLabels { get; set; } = new();
+        public List<int> SparkRevenue { get; set; } = new();
+        public int SparkMax => SparkRevenue.Count == 0 ? 1 : Math.Max(1, SparkRevenue.Max());
+    }
+}

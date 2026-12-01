@@ -542,5 +542,66 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["c"]), Convert.ToInt32(row["rev"])));
             return list;
         }
+
+        // ===== Thống kê cho dashboard quản lý =====
+
+        /// <summary>Số phiếu toàn hệ thống trong ngày (null date = mọi ngày; null status = mọi trạng thái)</summary>
+        public static int CountBills(DateTime? date, string? status = null)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM bills WHERE (@1 IS NULL OR CAST(created_at AS date)=@1) AND (@2 IS NULL OR status=@2)",
+                new List<object> { (object?)date ?? DBNull.Value, (object?)status ?? DBNull.Value });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Doanh thu PAID toàn hệ thống trong ngày</summary>
+        public static int RevenueByDate(DateTime date)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT ISNULL(SUM(total),0) FROM bills WHERE CAST(created_at AS date)=@1 AND status='PAID'",
+                new List<object> { date });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Doanh thu PAID theo ngày trong N ngày gần nhất</summary>
+        public static List<(DateTime Day, int Revenue)> DailyRevenue(int days)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                $@"SELECT CAST(created_at AS date) AS d, SUM(total) AS rev FROM bills
+                  WHERE status='PAID' AND created_at >= DATEADD(day,-{days - 1},CAST(GETDATE() AS date))
+                  GROUP BY CAST(created_at AS date) ORDER BY d",
+                null);
+            List<(DateTime, int)> list = new List<(DateTime, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["rev"])));
+            return list;
+        }
+
+        /// <summary>Đếm phiếu theo trạng thái (PAID/PENDING/CANCELLED)</summary>
+        public static Dictionary<string, int> StatusCounts()
+        {
+            DataTable dt = DBUtil.queryDataTable("SELECT status, COUNT(*) AS c FROM bills GROUP BY status", null);
+            var d = new Dictionary<string, int>();
+            foreach (DataRow row in dt.Rows)
+                d[row["status"].ToString() ?? ""] = Convert.ToInt32(row["c"]);
+            return d;
+        }
+
+        /// <summary>Top món bán chạy N ngày gần nhất (chỉ phiếu PAID): (tên, số lượng)</summary>
+        public static List<(string Name, int Qty)> TopDrinks(int days)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                $@"SELECT TOP 5 d.name, SUM(bd.quantity) AS qty
+                  FROM bill_details bd
+                  JOIN bills b ON b.id = bd.bill_id
+                  JOIN drinks d ON d.id = bd.drink_id
+                  WHERE b.status='PAID' AND b.created_at >= DATEADD(day,-{days - 1},CAST(GETDATE() AS date))
+                  GROUP BY d.name ORDER BY qty DESC",
+                null);
+            List<(string, int)> list = new List<(string, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((row["name"].ToString() ?? "", Convert.ToInt32(row["qty"])));
+            return list;
+        }
     }
 }

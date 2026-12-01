@@ -12,9 +12,61 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [AllowAnonymous]
         public IActionResult Index()
         {
-            if (User.Identity?.IsAuthenticated == true && AuthUtil.IsEmployee(User))
-                return RedirectToAction("StaffDashboard");
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (AuthUtil.IsEmployee(User)) return RedirectToAction("StaffDashboard");
+                if (AuthUtil.IsManager(User)) return RedirectToAction("AdminDashboard");
+            }
             return View();
+        }
+
+        // Tổng quan quản lý: KPI + biểu đồ doanh thu + top món + nhân viên trực
+        [Authorize(Policy = "ManagerOnly")]
+        public IActionResult AdminDashboard()
+        {
+            var today = DateTime.Today;
+            var yesterday = today.AddDays(-1);
+
+            var rev30 = BillDAL.DailyRevenue(30);
+            var status = BillDAL.StatusCounts();
+            var vm = new AdminDashboardViewModel
+            {
+                Today = today,
+                RevenueToday = BillDAL.RevenueByDate(today),
+                RevenueYesterday = BillDAL.RevenueByDate(yesterday),
+                BillsToday = BillDAL.CountBills(today),
+                BillsYesterday = BillDAL.CountBills(yesterday),
+                PendingCount = BillDAL.CountBills(null, "PENDING"),
+                PendingYesterday = BillDAL.CountBills(yesterday, "PENDING"),
+                Members7d = MemberDAL.CountJoinedRange(today.AddDays(-6), today.AddDays(1)),
+                MembersPrev7d = MemberDAL.CountJoinedRange(today.AddDays(-13), today.AddDays(-6)),
+                ActiveDrinks = DrinkDAL.GetActiveForSale().Count,
+                StatusPaid = status.GetValueOrDefault("PAID"),
+                StatusPending = status.GetValueOrDefault("PENDING"),
+                StatusCancelled = status.GetValueOrDefault("CANCELLED"),
+                RecentBills = BillDAL.Search(null, null, null, null, null, null, null).Take(5).ToList(),
+                TopDrinks = BillDAL.TopDrinks(30),
+                StaffToday = WorkScheduleDAL.Search(today, null).Select(s => s.UserName ?? "").Where(n => n != "").Distinct().ToList()
+            };
+
+            // Sparkline 7 ngày
+            var daily7 = BillDAL.DailyRevenue(7);
+            for (int i = 6; i >= 0; i--)
+            {
+                var day = today.AddDays(-i);
+                vm.SparkLabels.Add(day.ToString("dd/MM"));
+                vm.SparkRevenue.Add(daily7.FirstOrDefault(x => x.Day == day).Revenue);
+            }
+
+            // Nhãn + dữ liệu đủ 30 ngày cho biểu đồ vùng
+            var map = rev30.ToDictionary(x => x.Day, x => x.Revenue);
+            for (int i = 29; i >= 0; i--)
+            {
+                var day = today.AddDays(-i);
+                vm.Rev30Labels.Add(day.ToString("dd/MM"));
+                vm.Rev30Data.Add(map.GetValueOrDefault(day));
+            }
+            return View(vm);
         }
 
         // Tổng quan nhân viên: KPI + sparkline + phiếu gần nhất + ca hôm nay

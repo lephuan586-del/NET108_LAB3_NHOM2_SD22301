@@ -234,5 +234,14 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 new List<object> { date });
             return r == null ? 0 : Convert.ToInt32(r);
         }
+
+        /// <summary>Số hội viên đăng ký trong khoảng [from, to)</summary>
+        public static int CountJoinedRange(DateTime from, DateTime to)
+        {
+            object? r = DBUtil.executeScalar(
+                "SELECT COUNT(*) FROM members WHERE joined_at >= @1 AND joined_at < @2",
+                new List<object> { from, to });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
     }
 }

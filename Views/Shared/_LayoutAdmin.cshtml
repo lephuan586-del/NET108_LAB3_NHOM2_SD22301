@@ -1,0 +1,167 @@
+@using NET108_LAB3_NHOM2_SD22301.Utils
+@using NET108_LAB3_NHOM2_SD22301.DAL
+@{
+    var pendingCount = User.Identity?.IsAuthenticated == true ? BillDAL.CountBills(null, "PENDING") : 0;
+    var userName = User.Identity?.Name ?? "";
+    var initial = string.IsNullOrEmpty(userName) ? "?" : userName.Substring(0, 1).ToUpper();
+    var path = Context.Request.Path.Value ?? "";
+    bool Act(string url) => path.StartsWith(url, StringComparison.OrdinalIgnoreCase);
+    string GroupCls(params string[] urls) => urls.Any(Act) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - DoMixi</title>
+    <script>if (localStorage.getItem('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            if (localStorage.getItem('sb') === '0') document.documentElement.setAttribute('data-sb', '0');</script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/css/signal.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="staff-shell">
+    <aside class="staff-sidebar" id="staffSidebar">
+        <a class="staff-brand" asp-controller="Home" asp-action="AdminDashboard">
+            <span class="staff-logo">&gt;_</span>
+            <span><b>DoMixi Drink</b><small>ADMIN</small></span>
+        </a>
+
+        <div class="staff-search"><i class="bi bi-search"></i><input id="menuSearch" type="text" placeholder="Tìm chức năng…" /></div>
+
+        <nav class="staff-nav">
+            <div class="staff-group @GroupCls("/Home/AdminDashboard", "/Reports/Index")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Tổng quan</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/Home/AdminDashboard") ? "active" : "")" href="/Home/AdminDashboard" data-menu="Dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a>
+                <a class="staff-link @(Act("/Reports/Index") ? "active" : "")" href="/Reports/Index" data-menu="Báo cáo doanh thu"><i class="bi bi-graph-up"></i> Báo cáo doanh thu</a>
+            </div>
+
+            <div class="staff-group @GroupCls("/AdminBills", "/Promotions")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Bán hàng</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/AdminBills") ? "active" : "")" href="/AdminBills/Index" data-menu="Hóa đơn"><i class="bi bi-receipt"></i> Hóa đơn
+                    @if (pendingCount > 0) { <span class="staff-badge">@pendingCount</span> }</a>
+                <a class="staff-link @(Act("/Promotions") ? "active" : "")" href="/Promotions/Index" data-menu="Khuyến mãi"><i class="bi bi-tag"></i> Khuyến mãi</a>
+            </div>
+
+            <div class="staff-group @GroupCls("/Categories", "/Drinks")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Thực đơn</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/Categories") ? "active" : "")" href="/Categories/Index" data-menu="Danh mục"><i class="bi bi-tags"></i> Danh mục</a>
+                <a class="staff-link @(Act("/Drinks") ? "active" : "")" href="/Drinks/Index" data-menu="Đồ uống"><i class="bi bi-cup-straw"></i> Đồ uống</a>
+            </div>
+
+            <div class="staff-group @GroupCls("/Members", "/PointRules", "/Reports/MemberReport")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Khách hàng</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/Members/Index") ? "active" : "")" href="/Members/Index" data-menu="Hội viên"><i class="bi bi-people"></i> Hội viên</a>
+                <a class="staff-link @(Act("/PointRules") ? "active" : "")" href="/PointRules/Index" data-menu="Quy tắc tích điểm"><i class="bi bi-star"></i> Quy tắc tích điểm</a>
+                <a class="staff-link @(Act("/Reports/MemberReport") ? "active" : "")" href="/Reports/MemberReport" data-menu="Báo cáo hội viên"><i class="bi bi-person-lines-fill"></i> Báo cáo hội viên</a>
+                <a class="staff-link @(Act("/Members/Lookup") ? "active" : "")" href="/Members/Lookup" data-menu="Tra cứu hội viên"><i class="bi bi-person-badge"></i> Tra cứu hội viên</a>
+            </div>
+
+            <div class="staff-group @GroupCls("/Users", "/Shifts", "/Schedules")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Nhân sự</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/Users") ? "active" : "")" href="/Users/Index" data-menu="Nhân viên"><i class="bi bi-person-badge"></i> Nhân viên</a>
+                <a class="staff-link @(Act("/Shifts") ? "active" : "")" href="/Shifts/Index" data-menu="Ca làm việc"><i class="bi bi-clock"></i> Ca làm việc</a>
+                <a class="staff-link @(Act("/Schedules") ? "active" : "")" href="/Schedules/Index" data-menu="Lịch phân công"><i class="bi bi-calendar-week"></i> Lịch phân công</a>
+            </div>
+
+            <div class="staff-group @GroupCls("/Profile")" data-group><i class="bi bi-chevron-down grp-arrow"></i> Tài khoản</div>
+            <div class="staff-group-body">
+                <a class="staff-link @(Act("/Profile/Edit") ? "active" : "")" href="/Profile/Edit" data-menu="Thông tin cá nhân"><i class="bi bi-person-gear"></i> Thông tin cá nhân</a>
+                <a class="staff-link @(Act("/Profile/ChangePassword") ? "active" : "")" href="/Profile/ChangePassword" data-menu="Đổi mật khẩu"><i class="bi bi-key"></i> Đổi mật khẩu</a>
+            </div>
+        </nav>
+
+        <div class="staff-user">
+            <span class="staff-avatar">@initial</span>
+            <span class="staff-user-info"><b>@userName</b><small>Quản lý</small></span>
+            <form method="post" asp-controller="Login" asp-action="Logout" class="staff-logout">
+                @Html.AntiForgeryToken()
+                <button class="btn btn-sm" title="Đăng xuất"><i class="bi bi-box-arrow-right"></i></button>
+            </form>
+        </div>
+    </aside>
+    <div class="staff-overlay" id="staffOverlay"></div>
+    <button class="sb-toggle" id="sbToggle" title="Thu gọn menu"><i class="bi bi-chevron-left"></i></button>
+
+    <div class="staff-main">
+        <header class="staff-topbar">
+            <button class="staff-hamburger" id="staffBurger"><i class="bi bi-list"></i></button>
+            <div class="staff-topbar-search"><i class="bi bi-search"></i><input id="menuSearchTop" type="text" placeholder="Tìm chức năng…  (Ctrl+K)" /></div>
+            <button class="staff-iconbtn" id="themeToggle" title="Đổi giao diện"><i class="bi bi-moon-stars"></i></button>
+            <a class="staff-iconbtn position-relative" href="/AdminBills/Index" title="Hóa đơn chờ thanh toán">
+                <i class="bi bi-bell"></i>
+                @if (pendingCount > 0) { <span class="staff-bell-dot">@pendingCount</span> }
+            </a>
+            <span class="staff-avatar sm">@initial</span>
+        </header>
+        <main class="staff-content">
+            @if (TempData["Msg"] != null) { <div class="alert alert-success">@TempData["Msg"]</div> }
+            @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Dark/light theme
+    const root = document.documentElement;
+    document.getElementById('themeToggle').addEventListener('click', () => {
+        const dark = root.getAttribute('data-theme') === 'dark';
+        if (dark) { root.removeAttribute('data-theme'); localStorage.setItem('theme', 'light'); }
+        else { root.setAttribute('data-theme', 'dark'); localStorage.setItem('theme', 'dark'); }
+    });
+
+    // Mobile sidebar
+    const sb = document.getElementById('staffSidebar'), ov = document.getElementById('staffOverlay');
+    document.getElementById('staffBurger').addEventListener('click', () => { sb.classList.add('open'); ov.classList.add('show'); });
+    ov.addEventListener('click', () => { sb.classList.remove('open'); ov.classList.remove('show'); });
+
+    // Thu gọn sidebar (lưu localStorage)
+    const sbToggle = document.getElementById('sbToggle');
+    function applySb() { root.toggleAttribute('data-sb', localStorage.getItem('sb') === '0'); sbToggle.querySelector('i').className = localStorage.getItem('sb') === '0' ? 'bi bi-chevron-right' : 'bi bi-chevron-left'; }
+    applySb();
+    sbToggle.addEventListener('click', () => {
+        const collapsed = root.getAttribute('data-sb') === '0';
+        if (collapsed) { root.removeAttribute('data-sb'); localStorage.setItem('sb', '1'); }
+        else { root.setAttribute('data-sb', '0'); localStorage.setItem('sb', '0'); }
+        applySb();
+    });
+
+    // Thu/mở từng nhóm menu
+    document.querySelectorAll('.staff-group[data-group]').forEach(g => {
+        g.addEventListener('click', () => {
+            const body = g.nextElementSibling;
+            const closed = body.style.display === 'none';
+            body.style.display = closed ? '' : 'none';
+            g.querySelector('.grp-arrow').style.transform = closed ? '' : 'rotate(-90deg)';
+        });
+    });
+
+    // Lọc menu theo từ khóa (Ctrl+K focus)
+    function filterMenu(q) {
+        q = (q || '').toLowerCase();
+        document.querySelectorAll('.staff-group-body').forEach(body => {
+            let any = false;
+            body.querySelectorAll('.staff-link').forEach(a => {
+                const match = !q || (a.dataset.menu || a.textContent).toLowerCase().includes(q);
+                a.style.display = match ? '' : 'none';
+                if (match) any = true;
+            });
+            body.style.display = (!q || any) ? '' : 'none';
+            const g = body.previousElementSibling;
+            if (g && g.hasAttribute('data-group')) g.style.display = (!q || any) ? '' : 'none';
+        });
+    }
+    const s1 = document.getElementById('menuSearch'), s2 = document.getElementById('menuSearchTop');
+    s1.addEventListener('input', e => { s2.value = e.target.value; filterMenu(e.target.value); });
+    s2.addEventListener('input', e => { s1.value = e.target.value; filterMenu(e.target.value); });
+    document.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); s2.focus(); }
+    });
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
