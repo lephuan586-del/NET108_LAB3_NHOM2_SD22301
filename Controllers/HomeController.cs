@@ -14,7 +14,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (AuthUtil.IsEmployee(User)) return RedirectToAction("StaffDashboard");
+                if (AuthUtil.IsEmployee(User)) return RedirectToAction("Create", "Bills");
                 if (AuthUtil.IsManager(User)) return RedirectToAction("AdminDashboard");
             }
             return View();

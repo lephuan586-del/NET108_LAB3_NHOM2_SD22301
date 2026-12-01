@@ -1,171 +1,107 @@
 @model NET108_LAB3_NHOM2_SD22301.Models.StaffDashboardViewModel
 @{
-    ViewData["Title"] = "Tổng quan";
-    string Vnd(int n) => n.ToString("N0") + "đ";
-    // % thay đổi so với hôm qua
+    ViewData["Title"] = "Tổng quan ca";
+    string Vnd(int n) => n.ToVnd();
     string Pct(int now, int prev)
     {
         if (prev == 0) return now > 0 ? "+100%" : "—";
         int p = (int)Math.Round((now - prev) * 100.0 / prev);
         return (p >= 0 ? "+" : "") + p + "%";
     }
-    string TrendCls(int now, int prev) => prev == 0 ? "text-muted" : (now >= prev ? "text-success" : "text-danger");
 }
-
-<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4">
+<div class="ad-page-header">
     <div>
-        <h1 class="page-title mb-1">Xin chào, @Model.UserName</h1>
-        <div class="text-muted">@Model.Today.ToString("dddd, dd/MM/yyyy")</div>
+        <h1>Tổng quan ca</h1>
+        <div class="ad-sub">Xin chào, @Model.UserName · @Model.Today.ToString("dddd, dd/MM/yyyy")</div>
     </div>
-    <a class="btn btn-primary" href="/Bills/Create"><i class="bi bi-plus-lg"></i> Tạo phiếu mới</a>
-</div>
-
-<div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-receipt"></i></span>
-                <div>
-                    <div class="text-muted small">Phiếu đã lập hôm nay</div>
-                    <div class="kpi-value">@Model.BillsToday</div>
-                    <div class="small @TrendCls(Model.BillsToday, Model.BillsYesterday)"><i class="bi bi-arrow-up-right"></i> @Pct(Model.BillsToday, Model.BillsYesterday) so với hôm qua</div>
-                </div>
-            </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkCounts)" height="36"></canvas>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-cash-stack"></i></span>
-                <div>
-                    <div class="text-muted small">Doanh thu hôm nay</div>
-                    <div class="kpi-value">@Vnd(Model.RevenueToday)</div>
-                    <div class="small @TrendCls(Model.RevenueToday, Model.RevenueYesterday)"><i class="bi bi-arrow-up-right"></i> @Pct(Model.RevenueToday, Model.RevenueYesterday) so với hôm qua</div>
-                </div>
-            </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkRevenue)" height="36"></canvas>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon" style="background:#fff4e0;color:#b26a00"><i class="bi bi-hourglass-split"></i></span>
-                <div>
-                    <div class="text-muted small">Phiếu chờ thanh toán</div>
-                    <div class="kpi-value">@Model.PendingCount</div>
-                    <div class="small text-muted">@Model.PendingYesterday phiếu chờ hôm qua</div>
-                </div>
-            </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkCounts)" height="36"></canvas>
-        </div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="kpi-card h-100">
-            <div class="d-flex align-items-center gap-3">
-                <span class="tile-icon"><i class="bi bi-people"></i></span>
-                <div>
-                    @if (Model.ShowAvgCard)
-                    {
-                        <div class="text-muted small">Tổng tiền TB/phiếu</div>
-                        <div class="kpi-value">@Vnd(Model.AvgPerBill)</div>
-                        <div class="small text-muted">@Model.PaidCountToday phiếu đã thanh toán</div>
-                    }
-                    else
-                    {
-                        <div class="text-muted small">Hội viên mới hôm nay</div>
-                        <div class="kpi-value">@Model.MembersToday</div>
-                        <div class="small text-muted">@Model.MembersYesterday hội viên hôm qua</div>
-                    }
-                </div>
-            </div>
-            <canvas class="spark w-100 mt-2" data-series="@string.Join(",", Model.SparkCounts)" height="36"></canvas>
-        </div>
+    <div class="ad-actions">
+        <a class="btn btn-primary" href="/Bills/Create"><i class="bi bi-cart3 me-1"></i>Mở màn hình bán hàng</a>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-12">
-        <div class="card p-3">
-            <div class="fw-bold mb-3">Thao tác nhanh</div>
-            <div class="d-flex flex-wrap gap-3">
-                <a class="btn btn-primary btn-lg flex-fill" href="/Bills/Create" style="min-width:200px"><i class="bi bi-plus-square"></i> Tạo phiếu mới</a>
-                <a class="btn btn-outline-primary btn-lg flex-fill" href="/Bills/MyBills" style="min-width:200px"><i class="bi bi-journal-text"></i> Hóa đơn của tôi</a>
-                <a class="btn btn-outline-primary btn-lg flex-fill" href="/Members/Lookup" style="min-width:200px"><i class="bi bi-person-badge"></i> Tra cứu hội viên</a>
-            </div>
+    <div class="col-6 col-xl-3">
+        <div class="ad-kpi">
+            <div class="kpi-label">Phiếu đã lập hôm nay</div>
+            <div class="kpi-value">@Model.BillsToday</div>
+            <span class="ad-chip flat">@Pct(Model.BillsToday, Model.BillsYesterday) so với hôm qua</span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ad-kpi">
+            <div class="kpi-label">Doanh thu hôm nay</div>
+            <div class="kpi-value">@Vnd(Model.RevenueToday)</div>
+            <span class="ad-chip flat">@Pct(Model.RevenueToday, Model.RevenueYesterday) so với hôm qua</span>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ad-kpi">
+            <div class="kpi-label">Phiếu chờ thanh toán</div>
+            <div class="kpi-value">@Model.PendingCount</div>
+            <a href="/Bills/MyBills?status=PENDING" class="ad-chip neutral text-decoration-none">Xem danh sách</a>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="ad-kpi">
+            <div class="kpi-label">Giá trị TB / phiếu</div>
+            <div class="kpi-value">@Vnd(Model.AvgPerBill)</div>
+            <span class="ad-chip flat">@Model.PaidCountToday phiếu đã thanh toán</span>
         </div>
     </div>
 </div>
 
 <div class="row g-3">
-    <div class="col-lg-8">
-        <div class="card p-3 h-100">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="fw-bold">5 phiếu gần nhất của tôi</div>
-                <a href="/Bills/MyBills" class="btn btn-sm btn-outline-primary">Xem tất cả</a>
+    <div class="col-lg-7">
+        <div class="ad-card">
+            <div class="ad-card-body">
+                <h6 class="ad-card-title mb-3">5 phiếu gần nhất</h6>
+                @if (Model.RecentBills.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-receipt"></i><p>Chưa có hóa đơn nào</p><a class="btn btn-primary btn-sm" href="/Bills/Create">Tạo phiếu đầu tiên</a></div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th class="ad-num">Tổng</th><th>Trạng thái</th></tr></thead>
+                            <tbody>
+                                @foreach (var b in Model.RecentBills)
+                                {
+                                    <tr>
+                                        <td><a href="/Bills/Details/@b.Id" class="fw-semibold text-decoration-none">@b.Code</a></td>
+                                        <td class="text-muted">@b.CreatedAt.ToString("HH:mm dd/MM")</td>
+                                        <td class="ad-num fw-semibold">@b.Total.ToVnd()</td>
+                                        <td><span class="ad-status @(b.Status == "PAID" ? "paid" : b.Status == "CANCELLED" ? "cancelled" : "pending")">@(b.Status == "PAID" ? "Đã thanh toán" : b.Status == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán")</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             </div>
-            @if (Model.RecentBills.Count == 0)
-            {
-                <p class="text-muted mb-0">Chưa có hóa đơn nào.</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Mã phiếu</th><th>Giờ</th><th class="text-end">Tổng</th><th>Trạng thái</th><th></th></tr></thead>
-                        <tbody>
-                        @foreach (var b in Model.RecentBills)
-                        {
-                            var badge = b.Status == "PAID" ? "bg-success" : b.Status == "PENDING" ? "bg-warning text-dark" : "bg-danger";
-                            var stLabel = b.Status == "PAID" ? "Đã thanh toán" : b.Status == "PENDING" ? "Chờ thanh toán" : "Đã hủy";
-                            <tr>
-                                <td><b>@b.Code</b></td>
-                                <td>@b.CreatedAt.ToString("HH:mm dd/MM")</td>
-                                <td class="text-end">@Vnd(b.Total)</td>
-                                <td><span class="badge @badge">@stLabel</span></td>
-                                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/Bills/Details/@b.Id">Xem</a></td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
-            }
         </div>
     </div>
-    <div class="col-lg-4">
-        <div class="card p-3 h-100">
-            <div class="fw-bold mb-3"><i class="bi bi-calendar3"></i> Ca làm hôm nay</div>
-            @if (Model.TodayShifts.Count == 0)
-            {
-                <p class="text-muted mb-0">Hôm nay không có ca phân công.</p>
-            }
-            else
-            {
-                <ul class="list-group list-group-flush">
-                    @foreach (var s in Model.TodayShifts)
-                    {
-                        var sh = s.ShiftId > 0 ? NET108_LAB3_NHOM2_SD22301.DAL.ShiftDAL.GetById(s.ShiftId) : null;
-                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                            <span><i class="bi bi-clock"></i> <b>@s.ShiftName</b></span>
-                            <span class="text-muted small">@(sh != null ? $"{sh.StartTime:hh\\:mm} - {sh.EndTime:hh\\:mm}" : "")</span>
-                        </li>
-                    }
-                </ul>
-            }
+    <div class="col-lg-5">
+        <div class="ad-card">
+            <div class="ad-card-body">
+                <h6 class="ad-card-title mb-3"><i class="bi bi-calendar-week me-1"></i>Ca làm hôm nay</h6>
+                @if (Model.TodayShifts.Count == 0)
+                {
+                    <div class="ad-empty"><i class="bi bi-calendar-x"></i><p>Hôm nay không có phân công ca</p></div>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var s in Model.TodayShifts)
+                        {
+                            <li class="d-flex justify-content-between py-2" style="border-bottom:1px solid var(--border)">
+                                <span><i class="bi bi-clock me-2 text-muted"></i>@s.ShiftName</span>
+                                <span class="text-muted small">@s.UserName</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script>
-    document.querySelectorAll('.spark').forEach(cv => {
-        const data = (cv.dataset.series || '').split(',').map(Number);
-        new Chart(cv, {
-            type: 'line',
-            data: { labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SparkLabels)), datasets: [{ data, borderColor: '#00a651', backgroundColor: 'rgba(0,166,81,.12)', fill: true, tension: .35, pointRadius: 0, borderWidth: 1.5 }] },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } } }
-        });
-    });
-</script>
-}

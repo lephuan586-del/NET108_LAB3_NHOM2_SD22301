@@ -1,82 +1,153 @@
 @model NET108_LAB3_NHOM2_SD22301.DAL.BillDAL
 @{
-    ViewData["Title"] = "Chi tiết phiếu";
+    ViewData["Title"] = $"Phiếu {Model.Code}";
     var items = (List<NET108_LAB3_NHOM2_SD22301.DAL.BillDetailInfo>)ViewBag.Items;
     var staffName = ViewBag.StaffName as string;
     var memberName = ViewBag.MemberName as string;
     var promoName = ViewBag.PromoName as string;
     string statusText = Model.Status == "PAID" ? "Đã thanh toán" : Model.Status == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán";
+    string statusCls = Model.Status == "PAID" ? "paid" : Model.Status == "CANCELLED" ? "cancelled" : "pending";
+    string MethodName(string? m) => m == "CASH" ? "Tiền mặt" : m == "TRANSFER" ? "Chuyển khoản" : m == "CARD" ? "Thẻ" : "-";
+    var canEdit = Model.Status == "PENDING";
+    var pointRule = NET108_LAB3_NHOM2_SD22301.DAL.PointRuleDAL.GetCurrent();
 }
-<div>
-    <h4>Phiếu @Model.Code</h4>
-    <table class="table table-bordered" style="max-width:700px">
-        <tr><th style="width:200px">Mã phiếu</th><td>@Model.Code</td></tr>
-        <tr><th>Thời gian</th><td>@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td></tr>
-        <tr><th>Nhân viên</th><td>@staffName</td></tr>
-        <tr><th>Hội viên</th><td>@(memberName ?? "Khách vãng lai")</td></tr>
-        <tr><th>Khuyến mãi</th><td>@(promoName ?? "-") (giảm @Model.DiscountAmount.ToVnd())</td></tr>
-        <tr><th>Điểm</th><td>Dùng @Model.PointsUsed, tích @Model.PointsEarned</td></tr>
-        <tr><th>Trạng thái</th><td>@statusText @(Model.CancelReason != null ? $"- {Model.CancelReason}" : "")</td></tr>
-        <tr><th>Thanh toán</th><td>@(Model.PaymentMethod ?? "-") @(Model.CashReceived.HasValue ? $"(khách đưa {Model.CashReceived:N0}đ)" : "")</td></tr>
-    </table>
-    <table class="table table-bordered" style="max-width:700px">
-        <thead><tr><th>Đồ uống</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th><th>Đường/Đá</th><th>Ghi chú</th></tr></thead>
+<div class="receipt" id="receipt">
+    <div class="text-center">
+        <h5 class="mb-0"><i class="bi bi-cup-hot-fill me-1"></i>DoMixi Drink</h5>
+        <small class="text-muted">Quán đồ uống · Nhóm 2 SD22301</small>
+    </div>
+    <div class="r-line"></div>
+    <div class="d-flex justify-content-between"><span class="text-muted">Mã phiếu</span><b>@Model.Code</b></div>
+    <div class="d-flex justify-content-between"><span class="text-muted">Thời gian</span><span>@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span></div>
+    <div class="d-flex justify-content-between"><span class="text-muted">Nhân viên</span><span>@(staffName ?? "-")</span></div>
+    @if (Model.CardId.HasValue) { <div class="d-flex justify-content-between"><span class="text-muted">Thẻ</span><span>#@Model.CardCode</span></div> }
+    @if (memberName != null) { <div class="d-flex justify-content-between"><span class="text-muted">Hội viên</span><span>@memberName</span></div> }
+    @if (promoName != null) { <div class="d-flex justify-content-between"><span class="text-muted">Khuyến mãi</span><span>@promoName</span></div> }
+    <div class="d-flex justify-content-between align-items-center mt-2">
+        <span class="ad-status @statusCls">@statusText</span>
+        @if (Model.CancelReason != null) { <small class="text-danger">@Model.CancelReason</small> }
+    </div>
+    <div class="r-line"></div>
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Món</th><th class="ad-num">SL</th><th class="ad-num">Đơn giá</th><th class="ad-num">Thành tiền</th></tr></thead>
         <tbody>
             @foreach (var it in items)
             {
                 <tr>
-                    <td>@it.DrinkName</td><td>@it.Quantity</td><td>@it.Price.ToVnd()</td><td>@it.LineTotal.ToVnd()</td>
-                    <td>@(it.SugarLevel.HasValue ? it.SugarLevel + "%" : "-") / @(it.IceLevel ?? "-")</td>
-                    <td>@it.Note</td>
+                    <td>
+                        @it.DrinkName
+                        <br /><small class="text-muted">@(it.SugarLevel.HasValue ? it.SugarLevel + "% đường" : "") @(it.IceLevel == "NONE" ? "· Không đá" : it.IceLevel == "LESS" ? "· Ít đá" : it.IceLevel == "MORE" ? "· Nhiều đá" : "· Vừa đá")@(it.Note != null ? $" · {it.Note}" : "")</small>
+                    </td>
+                    <td class="ad-num">@it.Quantity</td>
+                    <td class="ad-num">@it.Price.ToVnd()</td>
+                    <td class="ad-num fw-semibold">@it.LineTotal.ToVnd()</td>
                 </tr>
             }
         </tbody>
-        <tfoot>
-            <tr><th colspan="3" class="text-end">Tạm tính</th><th>@Model.Subtotal.ToVnd()</th><th colspan="2"></th></tr>
-            <tr><th colspan="3" class="text-end">Giảm giá</th><th>-@Model.DiscountAmount.ToVnd()</th><th colspan="2"></th></tr>
-            <tr><th colspan="3" class="text-end">Điểm dùng</th><th>@Model.PointsUsed điểm</th><th colspan="2"></th></tr>
-            <tr><th colspan="3" class="text-end">Tổng cộng</th><th>@Model.Total.ToVnd()</th><th colspan="2"></th></tr>
-        </tfoot>
     </table>
-    @if (Model.Status == "PENDING")
+    <div class="r-line"></div>
+    <div class="d-flex justify-content-between"><span class="text-muted">Tạm tính</span><span>@Model.Subtotal.ToVnd()</span></div>
+    @if (Model.DiscountAmount > 0) { <div class="d-flex justify-content-between text-success"><span>Khuyến mãi</span><span>-@Model.DiscountAmount.ToVnd()</span></div> }
+    @if (Model.PointsUsed > 0) { <div class="d-flex justify-content-between text-success"><span>Dùng @Model.PointsUsed điểm</span><span>-@((Model.PointsUsed * (pointRule?.PointValue ?? 0)).ToVnd())</span></div> }
+    <div class="d-flex justify-content-between r-total mt-1"><span>TỔNG CỘNG</span><span>@Model.Total.ToVnd()</span></div>
+    @if (Model.Status == "PAID")
     {
-        <a href="/Bills/Edit/@Model.Id" class="btn btn-warning">Sửa</a>
-        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#payModal">Thanh toán</button>
+        <div class="r-line"></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Phương thức</span><span>@MethodName(Model.PaymentMethod)</span></div>
+        @if (Model.CashReceived.HasValue)
+        {
+            <div class="d-flex justify-content-between"><span class="text-muted">Khách đưa</span><span>@Model.CashReceived.Value.ToVnd()</span></div>
+            <div class="d-flex justify-content-between"><span class="text-muted">Tiền thừa</span><span>@((Model.CashReceived.Value - Model.Total).ToVnd())</span></div>
+        }
+        @if (Model.PointsEarned > 0) { <div class="d-flex justify-content-between"><span class="text-muted">Điểm tích lũy</span><span>+@Model.PointsEarned điểm</span></div> }
     }
-    <a href="/Bills/MyBills" class="btn btn-outline-secondary">Quay lại</a>
+    <div class="r-line"></div>
+    <div class="text-center text-muted"><small>Cảm ơn quý khách · hẹn gặp lại</small></div>
 </div>
 
-@if (Model.Status == "PENDING")
+<div class="d-flex flex-wrap gap-2 justify-content-center mt-3 no-print">
+    @if (canEdit)
+    {
+        <a href="/Bills/Edit/@Model.Id" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Sửa phiếu</a>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#payModal"><i class="bi bi-cash-coin me-1"></i>Thanh toán</button>
+    }
+    <button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i>In phiếu</button>
+    <a href="/Bills/MyBills" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Quay lại</a>
+</div>
+
+@if (canEdit)
 {
     <div class="modal fade" id="payModal" tabindex="-1">
-        <div class="modal-dialog"><div class="modal-content p-3">
-            <h5>Thanh toán @Model.Code - @Model.Total.ToVnd()</h5>
-            <form method="post" action="/Bills/Pay">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Thanh toán @Model.Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="text-center mb-3">
+                <div class="text-muted small">Tổng phải thu</div>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--brand)">@Model.Total.ToVnd()</div>
+            </div>
+            <form method="post" action="/Bills/Pay" id="payForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
-                <div class="mb-2">
-                    <div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="CASH" id="dpmCash" required /><label class="form-check-label" for="dpmCash">Tiền mặt</label></div>
-                    <div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="TRANSFER" id="dpmTransfer" /><label class="form-check-label" for="dpmTransfer">Chuyển khoản</label></div>
-                    <div class="form-check"><input class="form-check-input" type="radio" name="paymentMethod" value="CARD" id="dpmCard" /><label class="form-check-label" for="dpmCard">Thẻ</label></div>
+                <div class="pay-methods mb-3">
+                    <label class="pay-method sel"><input type="radio" name="paymentMethod" value="CASH" class="d-none" checked /><i class="bi bi-cash-coin"></i><span>Tiền mặt</span></label>
+                    <label class="pay-method"><input type="radio" name="paymentMethod" value="TRANSFER" class="d-none" /><i class="bi bi-qr-code"></i><span>Chuyển khoản</span></label>
+                    <label class="pay-method"><input type="radio" name="paymentMethod" value="CARD" class="d-none" /><i class="bi bi-credit-card-2-front"></i><span>Thẻ</span></label>
                 </div>
-                <div id="dcashWrap" style="display:none" class="mb-2">
-                    <label class="form-label">Tiền khách đưa</label>
-                    <input name="cashReceived" id="dcashInput" type="number" class="form-control" />
+                <div id="dcashWrap" class="mb-2">
+                    <label class="form-label">Khách đưa</label>
+                    <input name="cashReceived" id="dcashInput" type="number" class="form-control" min="0" />
+                    <div id="dchange" class="mt-1 fw-bold"></div>
                 </div>
-                <div id="dconfirmWrap" style="display:none" class="form-check mb-2">
+                <div id="dconfirmWrap" class="form-check mb-3" style="display:none">
                     <input class="form-check-input" type="checkbox" name="confirmReceived" value="true" id="dconfirm" />
-                    <label class="form-check-label" for="dconfirm">Đã nhận tiền</label>
+                    <label class="form-check-label fw-bold" for="dconfirm">Đã nhận đủ tiền</label>
                 </div>
-                <button class="btn btn-success">Xác nhận thanh toán</button>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                <div id="dPayError" class="mb-2"></div>
+                <button class="btn btn-primary w-100" id="dbtnPay">Xác nhận thanh toán</button>
             </form>
         </div></div>
     </div>
     <script>
-        document.querySelectorAll('input[name="paymentMethod"]').forEach(r => r.addEventListener('change', () => {
-            const cash = document.querySelector('input[name="paymentMethod"]:checked')?.value === 'CASH';
-            document.getElementById('dcashWrap').style.display = cash ? 'block' : 'none';
-            document.getElementById('dconfirmWrap').style.display = cash ? 'none' : 'block';
-        }));
+        (function () {
+            const total = @Model.Total;
+            const form = document.getElementById('payForm');
+            const methods = document.querySelectorAll('.pay-method input[name="paymentMethod"]');
+            const cashWrap = document.getElementById('dcashWrap');
+            const confirmWrap = document.getElementById('dconfirmWrap');
+            const cashInput = document.getElementById('dcashInput');
+            const changeBox = document.getElementById('dchange');
+            const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + ' ₫';
+            function sync() {
+                const m = document.querySelector('input[name="paymentMethod"]:checked')?.value;
+                document.querySelectorAll('.pay-method').forEach(l => l.classList.toggle('sel', l.querySelector('input').checked));
+                const cash = m === 'CASH';
+                cashWrap.style.display = cash ? '' : 'none';
+                confirmWrap.style.display = cash ? 'none' : '';
+                const v = parseInt(cashInput.value) || 0;
+                if (cash && v > 0) {
+                    const ch = v - total;
+                    changeBox.textContent = ch >= 0 ? `Tiền thừa: ${fmt(ch)}` : `Còn thiếu ${fmt(-ch)}`;
+                    changeBox.className = ch >= 0 ? 'pay-change-ok' : 'pay-change-bad';
+                } else changeBox.textContent = '';
+            }
+            methods.forEach(r => r.addEventListener('change', sync));
+            cashInput.addEventListener('input', sync);
+            document.getElementById('dconfirm').addEventListener('change', sync);
+            form.addEventListener('submit', e => {
+                const m = document.querySelector('input[name="paymentMethod"]:checked')?.value;
+                if (m === 'CASH' && (parseInt(cashInput.value) || 0) < total) {
+                    e.preventDefault();
+                    document.getElementById('dPayError').innerHTML = '<div class="alert alert-danger py-2 mb-0">Tiền khách đưa phải ≥ tổng tiền</div>';
+                } else if (m !== 'CASH' && !document.getElementById('dconfirm').checked) {
+                    e.preventDefault();
+                    document.getElementById('dPayError').innerHTML = '<div class="alert alert-danger py-2 mb-0">Vui lòng xác nhận đã nhận tiền</div>';
+                } else {
+                    document.getElementById('dbtnPay').disabled = true;
+                }
+            });
+            sync();
+        })();
     </script>
 }

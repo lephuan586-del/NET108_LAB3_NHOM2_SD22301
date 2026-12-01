@@ -1,44 +1,76 @@
 @model List<NET108_LAB3_NHOM2_SD22301.DAL.BillDAL>
 @{
     ViewData["Title"] = "Hóa đơn của tôi";
+    string curStatus = ViewBag.Status as string ?? "";
+    string ChipCls(string s) => curStatus == s ? "pos-pill active" : "pos-pill";
+    string StatusText(string s) => s == "PAID" ? "Đã thanh toán" : s == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán";
+    string StatusCls(string s) => s == "PAID" ? "paid" : s == "CANCELLED" ? "cancelled" : "pending";
+    string MethodName(string? m) => m == "CASH" ? "Tiền mặt" : m == "TRANSFER" ? "Chuyển khoản" : m == "CARD" ? "Thẻ" : "-";
+    string Qs(int p) => $"?from={ViewBag.From?.ToString("yyyy-MM-dd")}&to={ViewBag.To?.ToString("yyyy-MM-dd")}&code={ViewBag.Code}&status={curStatus}&page={p}";
 }
-<h4>Hóa đơn của tôi</h4>
-<form method="get" class="row g-2 mb-3">
-    <div class="col-auto"><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
-    <div class="col-auto"><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
-    <div class="col-auto"><input type="text" name="code" class="form-control" placeholder="Mã phiếu" value="@ViewBag.Code" /></div>
-    <div class="col-auto"><button class="btn btn-primary">Lọc</button></div>
-</form>
+<div class="ad-page-header">
+    <div>
+        <h1>Hóa đơn của tôi</h1>
+        <div class="ad-sub">@ViewBag.Total phiếu</div>
+    </div>
+    <div class="ad-actions">
+        <a class="btn btn-primary" href="/Bills/Create"><i class="bi bi-cart3 me-1"></i>Bán hàng</a>
+    </div>
+</div>
+
+<div class="ad-card mb-3">
+    <div class="ad-toolbar">
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="@ChipCls("")" href="?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")&code=@ViewBag.Code">Tất cả</a>
+            <a class="@ChipCls("PENDING")" href="?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")&code=@ViewBag.Code&status=PENDING">Chờ thanh toán</a>
+            <a class="@ChipCls("PAID")" href="?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")&code=@ViewBag.Code&status=PAID">Đã thanh toán</a>
+            <a class="@ChipCls("CANCELLED")" href="?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")&code=@ViewBag.Code&status=CANCELLED">Đã hủy</a>
+        </div>
+        <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+            @if (!string.IsNullOrEmpty(curStatus)) { <input type="hidden" name="status" value="@curStatus" /> }
+            <input type="date" name="from" class="form-control form-control-sm" value="@ViewBag.From?.ToString("yyyy-MM-dd")" title="Từ ngày" />
+            <input type="date" name="to" class="form-control form-control-sm" value="@ViewBag.To?.ToString("yyyy-MM-dd")" title="Đến ngày" />
+            <input type="text" name="code" class="form-control form-control-sm" placeholder="Mã phiếu…" value="@ViewBag.Code" style="max-width:160px" />
+            <button class="btn btn-primary btn-sm">Lọc</button>
+        </form>
+    </div>
+</div>
+
 @if (Model.Count == 0)
 {
-    <div class="alert alert-info">@(string.IsNullOrEmpty(ViewBag.Code) ? "Chưa có hóa đơn" : "Không tìm thấy hóa đơn")</div>
+    <div class="ad-card"><div class="ad-empty"><i class="bi bi-receipt"></i><p>@(string.IsNullOrEmpty(ViewBag.Code) && string.IsNullOrEmpty(curStatus) ? "Chưa có hóa đơn" : "Không tìm thấy hóa đơn")</p><a class="btn btn-primary btn-sm" href="/Bills/Create">Tạo phiếu mới</a></div></div>
 }
 else
 {
-    <table class="table table-striped table-hover">
-        <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Tổng tiền</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var b in Model)
-            {
-                <tr>
-                    <td>@b.Code</td>
-                    <td>@b.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                    <td>@b.Total.ToVnd()</td>
-                    <td>@(b.Status == "PAID" ? "Đã thanh toán" : b.Status == "CANCELLED" ? "Đã hủy" : "Chờ thanh toán")</td>
-                    <td><a href="/Bills/Details/@b.Id" class="btn btn-sm btn-info">Xem</a></td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    @if (ViewBag.TotalPages > 1)
-    {
-        <nav><ul class="pagination">
-            @for (int p = 1; p <= ViewBag.TotalPages; p++)
-            {
-                <li class="page-item @(p == ViewBag.Page ? "active" : "")">
-                    <a class="page-link" href="?from=@ViewBag.From?.ToString("yyyy-MM-dd")&to=@ViewBag.To?.ToString("yyyy-MM-dd")&code=@ViewBag.Code&page=@p">@p</a>
-                </li>
-            }
-        </ul></nav>
-    }
+    <div class="ad-card">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Phương thức</th><th class="ad-num">Tổng</th><th>Trạng thái</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var b in Model)
+                    {
+                        <tr>
+                            <td><a href="/Bills/Details/@b.Id" class="fw-semibold text-decoration-none">@b.Code</a></td>
+                            <td class="text-muted">@b.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
+                            <td class="text-muted">@MethodName(b.PaymentMethod)</td>
+                            <td class="ad-num fw-semibold">@b.Total.ToVnd()</td>
+                            <td><span class="ad-status @StatusCls(b.Status)">@StatusText(b.Status)</span></td>
+                            <td class="text-end"><a href="/Bills/Details/@b.Id" class="btn btn-sm btn-outline-primary">Xem</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="d-none d-md-block">
+        @if (ViewBag.TotalPages > 1)
+        {
+            <nav class="mt-3"><ul class="pagination justify-content-center">
+                @for (int p = 1; p <= ViewBag.TotalPages; p++)
+                {
+                    <li class="page-item @(p == ViewBag.Page ? "active" : "")"><a class="page-link" href="@Qs(p)">@p</a></li>
+                }
+            </ul></nav>
+        }
+    </div>
 }
