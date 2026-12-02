@@ -50,12 +50,13 @@
     EXISTING.forEach(it => addLine({ drinkId: it.drinkId, qty: it.quantity, note: it.note || '', sugar: it.sugarLevel ?? 100, ice: it.iceLevel ?? 'NORMAL' }, it.name, it.price));
 
     function drinkById(id) { return DRINKS.find(d => d.id === id); }
-    function lineKey(d, sugar, ice, note) { return `${d.drinkId}|${sugar ?? 100}|${ice ?? 'NORMAL'}|${(note || '').trim()}`; }
+    function lineKey(drinkId, sugar, ice, note) { return [drinkId, sugar ?? 100, ice ?? 'NORMAL', (note || '').trim().toLowerCase()].join('|'); }
 
     function addLine(item, name, price) {
+        if (!Number.isFinite(item.drinkId)) { console.error('addLine: drinkId không hợp lệ', item); return null; }
         const d = drinkById(item.drinkId);
         const dr = d || { name: name || `#${item.drinkId}`, price: price || 0 };
-        const key = lineKey(dr, item.sugar, item.ice, item.note);
+        const key = lineKey(item.drinkId, item.sugar, item.ice, item.note);
         const ex = S.lines.find(l => l.key === key);
         if (ex) { ex.qty += item.qty || 1; }
         else {
@@ -346,7 +347,7 @@
         const note = $('optNote').value.trim();
         if (optLine) {
             // cập nhật dòng hiện có (nếu đổi tùy chọn trùng dòng khác -> gộp)
-            const key = lineKey(optDrink, sugar, ice, note);
+            const key = lineKey(optDrink.id, sugar, ice, note);
             const other = S.lines.find(l => l.key === key && l !== optLine);
             if (other) { other.qty += optQty; S.lines = S.lines.filter(l => l !== optLine); }
             else { optLine.qty = optQty; optLine.key = key; optLine.sugar = sugar; optLine.ice = ice; optLine.note = note; }
@@ -678,6 +679,7 @@
         try {
             if (!S.lines.length && !S.member && !S.cardId) { sessionStorage.removeItem(DRAFT_KEY); return; }
             sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+                v: 1,
                 lines: S.lines.map(l => ({ d: l.drinkId, q: l.qty, n: l.note, s: l.sugar, i: l.ice })),
                 member: S.member, cardId: S.cardId, pointsUsed: S.pointsUsed
             }));
@@ -688,7 +690,10 @@
         try {
             const raw = sessionStorage.getItem(DRAFT_KEY); if (!raw) return;
             const d = JSON.parse(raw);
-            if (d.lines) d.lines.forEach(l => addLine({ drinkId: l.d, qty: l.q, note: l.n, sugar: l.s, ice: l.i }));
+            if (d.v !== 1) { sessionStorage.removeItem(DRAFT_KEY); return; } // loại bỏ nháp từ bản lỗi cũ
+            const valid = (d.lines || []).filter(l => Number.isFinite(l.d) && l.d > 0 && l.q > 0);
+            if (valid.length !== (d.lines || []).length) { sessionStorage.removeItem(DRAFT_KEY); return; }
+            valid.forEach(l => addLine({ drinkId: l.d, qty: l.q, note: l.n, sugar: l.s, ice: l.i }));
             if (d.member) { S.member = d.member; renderMember(); }
             if (d.cardId) { S.cardId = d.cardId; renderCard(); }
             if (d.pointsUsed) { S.pointsUsed = d.pointsUsed; $('pointsUsed').value = d.pointsUsed; }
@@ -696,9 +701,39 @@
         } catch (e) { }
     }
 
+    // ---------- Selftest (chỉ khi ?selftest=1 hoặc localStorage.posDebug='1') ----------
+    function selfTest() {
+        if (!(new URLSearchParams(location.search).has('selftest') || localStorage.getItem('posDebug') === '1')) return;
+        const backup = S.lines.slice();
+        const A = DRINKS[0], B = DRINKS[1] || DRINKS[0], C = DRINKS[2] || DRINKS[0];
+        const ok = (cond, msg) => console.assert(cond, 'SELFTEST FAIL: ' + msg);
+        try {
+            S.lines = [];
+            addLine({ drinkId: A.id, qty: 1, sugar: 100, ice: 'NORMAL', note: '' });
+            addLine({ drinkId: B.id, qty: 1, sugar: 100, ice: 'NORMAL', note: '' });
+            ok(S.lines.length === 2, 'A+B phải là 2 dòng riêng');
+            addLine({ drinkId: A.id, qty: 1, sugar: 100, ice: 'NORMAL', note: '' });
+            ok(S.lines.length === 2 && S.lines[0].qty === 2, 'A lặp phải gộp qty=2');
+            addLine({ drinkId: A.id, qty: 1, sugar: 50, ice: 'NORMAL', note: '' });
+            ok(S.lines.length === 3, 'A đường 50% phải là dòng riêng');
+            addLine({ drinkId: A.id, qty: 1, sugar: 50, ice: 'NORMAL', note: '' });
+            ok(S.lines[2].qty === 2, 'A 50% lặp phải gộp qty=2');
+            addLine({ drinkId: C.id, qty: 1 });
+            addLine({ drinkId: A.id, qty: 1 });
+            addLine({ drinkId: A.id, qty: 1 });
+            const qa = S.lines.filter(l => l.drinkId === A.id).reduce((s, l) => s + l.qty, 0);
+            ok(qa === 4, 'tổng qty A phải = 4');
+            ok(!S.lines.some(l => !Number.isFinite(l.drinkId)), 'mọi dòng phải có drinkId hợp lệ');
+            console.log('SELFTEST DONE, lines=' + S.lines.length);
+        } finally {
+            S.lines = backup; renderCart(); renderMenu();
+        }
+    }
+
     // ---------- Init ----------
     renderCats(); renderMenu(); renderCart(); renderMember(); renderCard();
     loadDraft();
+    selfTest();
     if (IS_EDIT) { const bt = $('btnSave'); if (bt) bt.textContent = 'Cập nhật phiếu'; }
     searchEl.focus();
 })();
