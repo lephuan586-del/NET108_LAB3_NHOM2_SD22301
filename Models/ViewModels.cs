@@ -198,8 +198,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     public class AdjustBillViewModel
     {
         [Required(ErrorMessage = "Vui lòng nhập lý do điều chỉnh")]
+        [StringLength(250, ErrorMessage = "Lý do tối đa 250 ký tự")]
         public string Reason { get; set; } = "";
         public string? PaymentMethod { get; set; }
+        public int? CashReceived { get; set; }
     }
 
     // --- Hội viên ---

@@ -39,6 +39,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ViewBag.MemberName = MemberDAL.GetById(bill.MemberId.Value)?.FullName;
             if (bill.PromotionId.HasValue)
                 ViewBag.PromoName = PromotionDAL.GetById(bill.PromotionId.Value)?.Name;
+            ViewBag.Adjustments = BillDAL.GetAdjustments(id);
             return View(bill);
         }
 
@@ -76,17 +77,22 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             var bill = BillDAL.GetById(id);
             if (bill == null) return NotFound();
-            if (bill.Status == "CANCELLED")
+            if (bill.Status != "PAID")
             {
-                TempData["Error"] = "Không thể điều chỉnh hóa đơn đã hủy";
+                TempData["Error"] = "Chỉ có thể điều chỉnh phương thức thanh toán cho hóa đơn đã thanh toán";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(model.PaymentMethod))
+            var validMethods = new[] { "CASH", "TRANSFER", "CARD" };
+            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(model.PaymentMethod) || !validMethods.Contains(model.PaymentMethod))
             {
-                TempData["Error"] = "Vui lòng chọn phương thức và nhập lý do";
+                TempData["Error"] = "Vui lòng chọn phương thức hợp lệ và nhập lý do";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            BillDAL.UpdateStatus(id, bill.Status ?? "PAID", $"Điều chỉnh TT: {model.PaymentMethod}. Lý do: {model.Reason.Trim()}", model.PaymentMethod, null);
+            if (!BillDAL.AdjustPaymentMethod(id, model.PaymentMethod, model.CashReceived, model.Reason.Trim(), AuthUtil.UserId(User), out string? err))
+            {
+                TempData["Error"] = err ?? "Điều chỉnh thất bại";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             TempData["Msg"] = "Đã điều chỉnh phương thức thanh toán";
             return RedirectToAction(nameof(Details), new { id });
         }

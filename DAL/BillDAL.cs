@@ -557,6 +557,100 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             return rows > 0;
         }
 
+        public class BillAdjustmentInfo
+        {
+            public int Id { get; set; }
+            public int BillId { get; set; }
+            public string? OldMethod { get; set; }
+            public string NewMethod { get; set; } = "";
+            public string Reason { get; set; } = "";
+            public string? StaffName { get; set; }
+            public DateTime AdjustedAt { get; set; }
+        }
+
+        public static List<BillAdjustmentInfo> GetAdjustments(int billId)
+        {
+            var list = new List<BillAdjustmentInfo>();
+            var dt = DBUtil.queryDataTable(
+                @"SELECT a.id, a.bill_id, a.old_payment_method, a.new_payment_method, a.reason, a.adjusted_at, u.full_name AS staff_name
+                  FROM bill_adjustments a LEFT JOIN users u ON u.id = a.adjusted_by
+                  WHERE a.bill_id = @1 ORDER BY a.adjusted_at DESC, a.id DESC",
+                new List<object> { billId });
+            foreach (DataRow r in dt.Rows)
+            {
+                list.Add(new BillAdjustmentInfo
+                {
+                    Id = Convert.ToInt32(r["id"]),
+                    BillId = Convert.ToInt32(r["bill_id"]),
+                    OldMethod = r["old_payment_method"] == DBNull.Value ? null : r["old_payment_method"].ToString(),
+                    NewMethod = r["new_payment_method"].ToString() ?? "",
+                    Reason = r["reason"].ToString() ?? "",
+                    StaffName = r["staff_name"] == DBNull.Value ? null : r["staff_name"].ToString(),
+                    AdjustedAt = Convert.ToDateTime(r["adjusted_at"])
+                });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Điều chỉnh phương thức thanh toán an toàn (khóa dòng, không ghi đè cancel_reason, lưu lịch sử vào bill_adjustments)
+        /// </summary>
+        public static bool AdjustPaymentMethod(int billId, string newMethod, int? cashReceived, string reason, int adjustedBy, out string? error)
+        {
+            error = null;
+            using (var conn = new SqlConnection(DBUtil.connString))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        var bill = LoadInTx(conn, tx, billId);
+                        if (bill == null) { tx.Rollback(); error = "Không tìm thấy hóa đơn"; return false; }
+                        if (bill.Status != "PAID") { tx.Rollback(); error = "Chỉ được điều chỉnh hóa đơn đã thanh toán"; return false; }
+
+                        string? oldMethod = null;
+                        using (var cmdOld = new SqlCommand("SELECT payment_method FROM bills WHERE id=@1", conn, tx))
+                        {
+                            cmdOld.Parameters.AddWithValue("@1", billId);
+                            var o = cmdOld.ExecuteScalar();
+                            oldMethod = o == null || o == DBNull.Value ? null : o.ToString();
+                        }
+
+                        int? finalCash = newMethod == "CASH" ? (cashReceived ?? bill.Total) : null;
+                        if (newMethod == "CASH" && finalCash < bill.Total)
+                        {
+                            tx.Rollback();
+                            error = "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền hóa đơn";
+                            return false;
+                        }
+
+                        using (var cmd = new SqlCommand("UPDATE bills SET payment_method=@1, cash_received=@2 WHERE id=@3 AND status='PAID'", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object> { newMethod, (object?)finalCash ?? DBNull.Value, billId });
+                            if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); error = "Hóa đơn đã thay đổi trạng thái"; return false; }
+                        }
+
+                        using (var cmdLog = new SqlCommand(
+                            "INSERT INTO bill_adjustments (bill_id, old_payment_method, new_payment_method, reason, adjusted_by) VALUES (@1,@2,@3,@4,@5)", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmdLog, new List<object> { billId, (object?)oldMethod ?? DBNull.Value, newMethod, reason, adjustedBy });
+                            cmdLog.ExecuteNonQuery();
+                        }
+
+                        tx.Commit();
+                        return true;
+                    }
+                    catch
+                    {
+                        try { tx.Rollback(); } catch { }
+                        error = "Điều chỉnh thất bại";
+                        return false;
+                    }
+                }
+            }
+        }
+
         // ===== Thống kê nhanh cho dashboard nhân viên =====
 
         /// <summary>Số phiếu của 1 nhân viên trong ngày (null status = mọi trạng thái)</summary>
