@@ -125,6 +125,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id, bool confirm = true) => DeleteConfirmed(id);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult DeleteConfirmed(int id)
         {
             var d = DrinkDAL.GetById(id);
@@ -137,9 +141,16 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             else
             {
-                DrinkDAL.Delete(id);
-                FileUtil.DeleteImage(d.Image, _env);
-                TempData["Msg"] = "Đã xóa đồ uống";
+                try
+                {
+                    DrinkDAL.Delete(id);
+                    FileUtil.DeleteImage(d.Image, _env);
+                    TempData["Msg"] = "Đã xóa đồ uống";
+                }
+                catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)
+                {
+                    TempData["Error"] = "Không thể xóa: đồ uống đang được tham chiếu trong hóa đơn";
+                }
             }
             return RedirectToAction(nameof(Index));
         }

@@ -259,11 +259,11 @@ GO
 -- Mật khẩu mẫu của tất cả tài khoản: 123456 (lưu dạng SHA-256 viết hoa, 64 ký tự)
 -- role: 0 = Nhân viên, 1 = Quản lý | active: 1 = hoạt động, 0 = bị khóa
 INSERT INTO users (email, password, full_name, phone, role, active) VALUES
-('quanly@quancafe.vn',  CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', '123456'), 2), N'Nguyễn Văn Quản', '0901000001', 1, 1),
-('mai.tt@quancafe.vn',  CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', '123456'), 2), N'Trần Thị Mai',    '0901000002', 0, 1),
-('nam.lh@quancafe.vn',  CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', '123456'), 2), N'Lê Hoàng Nam',    '0901000003', 0, 1),
-('ha.pt@quancafe.vn',   CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', '123456'), 2), N'Phạm Thu Hà',     '0901000004', 0, 1),
-('khoi.vm@quancafe.vn', CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', '123456'), 2), N'Võ Minh Khôi',    '0901000005', 0, 0);
+('quanly@quancafe.vn',  '$2a$11$jnl/zP53rT30nTb9Sg7vGuuJhN3mSPVb4xwXX5.yAGOwil.JqDzOe', N'Nguyễn Văn Quản', '0901000001', 1, 1),
+('mai.tt@quancafe.vn',  '$2a$11$jnl/zP53rT30nTb9Sg7vGuuJhN3mSPVb4xwXX5.yAGOwil.JqDzOe', N'Trần Thị Mai',    '0901000002', 0, 1),
+('nam.lh@quancafe.vn',  '$2a$11$jnl/zP53rT30nTb9Sg7vGuuJhN3mSPVb4xwXX5.yAGOwil.JqDzOe', N'Lê Hoàng Nam',    '0901000003', 0, 1),
+('ha.pt@quancafe.vn',   '$2a$11$jnl/zP53rT30nTb9Sg7vGuuJhN3mSPVb4xwXX5.yAGOwil.JqDzOe', N'Phạm Thu Hà',     '0901000004', 0, 1),
+('khoi.vm@quancafe.vn', '$2a$11$jnl/zP53rT30nTb9Sg7vGuuJhN3mSPVb4xwXX5.yAGOwil.JqDzOe', N'Võ Minh Khôi',    '0901000005', 0, 0);
 GO
 
 -- ---------- cards ----------

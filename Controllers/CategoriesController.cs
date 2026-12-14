@@ -107,15 +107,27 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [HttpPost]
         [Authorize(Policy = "ManagerOnly")]
         [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id, bool confirm = true) => DeleteConfirmed(id);
+
+        [HttpPost]
+        [Authorize(Policy = "ManagerOnly")]
+        [ValidateAntiForgeryToken]
         public IActionResult DeleteConfirmed(int id)
         {
             if (CategoryDAL.CountDrinks(id) > 0)
             {
-                TempData["Error"] = "Không thể xóa: danh mục còn đồ uống";
+                TempData["Error"] = "Không thể xóa: danh mục đang có đồ uống tham chiếu (có thể chuyển sang ngừng hoạt động)";
                 return RedirectToAction(nameof(Index));
             }
-            CategoryDAL.Delete(id);
-            TempData["Msg"] = "Đã xóa danh mục";
+            try
+            {
+                CategoryDAL.Delete(id);
+                TempData["Msg"] = "Đã xóa danh mục";
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)
+            {
+                TempData["Error"] = "Không thể xóa: danh mục đang được sử dụng trong dữ liệu khác";
+            }
             return RedirectToAction(nameof(Index));
         }
     }

@@ -653,6 +653,12 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
 
         // ===== Thống kê nhanh cho dashboard nhân viên =====
 
+        public static int CountByMember(int memberId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM bills WHERE member_id=@1", new List<object> { memberId });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
         /// <summary>Số phiếu của 1 nhân viên trong ngày (null status = mọi trạng thái)</summary>
         public static int CountByUserDate(int userId, DateTime date, string? status = null)
         {
