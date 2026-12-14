@@ -319,15 +319,21 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                     {
                         var bill = LoadInTx(conn, tx, billId);
                         if (bill == null || bill.Status != "PENDING") { tx.Rollback(); return "STATUS"; }
+                        // Chuyển trạng thái nguyên tử trước khi cộng/trừ điểm
+                        using (var cmd = new SqlCommand("UPDATE bills SET status='PAID', payment_method=@1, cash_received=@2 WHERE id=@3 AND status='PENDING'", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object> { paymentMethod, (object?)cashReceived ?? DBNull.Value, billId });
+                            if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); return "STATUS"; }
+                        }
                         if (bill.MemberId.HasValue)
                         {
                             string? err = ApplyPointsPaidWithCheck(conn, tx, bill);
                             if (err != null) { tx.Rollback(); return err; }
-                        }
-                        using (var cmd = new SqlCommand("UPDATE bills SET status='PAID', payment_method=@1, cash_received=@2, points_earned=@3 WHERE id=@4", conn, tx))
-                        {
-                            DBUtil.AddParameters(cmd, new List<object> { paymentMethod, (object?)cashReceived ?? DBNull.Value, bill.PointsEarned, billId });
-                            cmd.ExecuteNonQuery();
+                            using (var cmd = new SqlCommand("UPDATE bills SET points_earned=@1 WHERE id=@2", conn, tx))
+                            {
+                                DBUtil.AddParameters(cmd, new List<object> { bill.PointsEarned, billId });
+                                cmd.ExecuteNonQuery();
+                            }
                         }
                         tx.Commit();
                         return "OK";
@@ -351,7 +357,13 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                     {
                         var bill = LoadInTx(conn, tx, billId);
                         if (bill == null || bill.Status == "CANCELLED") { tx.Rollback(); return false; }
-                        if (bill.MemberId.HasValue && bill.Status == "PAID")
+                        string oldStatus = bill.Status ?? "";
+                        using (var cmd = new SqlCommand("UPDATE bills SET status='CANCELLED', cancel_reason=@1 WHERE id=@2 AND status=@3 AND status <> 'CANCELLED'", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object> { reason, billId, oldStatus });
+                            if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); return false; }
+                        }
+                        if (bill.MemberId.HasValue && oldStatus == "PAID")
                         {
                             // Hoàn điểm đã dùng (+), thu hồi điểm đã cộng (-, không để <0)
                             int refund = bill.PointsUsed;
@@ -366,11 +378,6 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                                 cmd.ExecuteNonQuery();
                             }
                         }
-                        using (var cmd = new SqlCommand("UPDATE bills SET status='CANCELLED', cancel_reason=@1 WHERE id=@2", conn, tx))
-                        {
-                            DBUtil.AddParameters(cmd, new List<object> { reason, billId });
-                            cmd.ExecuteNonQuery();
-                        }
                         tx.Commit();
                         return true;
                     }
@@ -381,7 +388,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
 
         private static BillDAL? LoadInTx(SqlConnection conn, SqlTransaction tx, int billId)
         {
-            using (var cmd = new SqlCommand("SELECT id, user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id FROM bills WHERE id=@1", conn, tx))
+            using (var cmd = new SqlCommand("SELECT id, user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id FROM bills WITH (UPDLOCK, HOLDLOCK) WHERE id=@1", conn, tx))
             {
                 cmd.Parameters.AddWithValue("@1", billId);
                 BillDAL? b = null;
@@ -403,7 +410,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 }
                 if (memberId.HasValue)
                 {
-                    using (var cmd2 = new SqlCommand("SELECT points FROM members WHERE id=@1", conn, tx))
+                    using (var cmd2 = new SqlCommand("SELECT points FROM members WITH (UPDLOCK, HOLDLOCK) WHERE id=@1", conn, tx))
                     {
                         cmd2.Parameters.AddWithValue("@1", memberId.Value);
                         b!.MemberPoints = Convert.ToInt32(cmd2.ExecuteScalar());
@@ -435,8 +442,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             {
                 if (r.Read()) { spendPerPoint = Convert.ToInt32(r["spend_per_point"]); pointValue = Convert.ToInt32(r["point_value"]); }
             }
-            // kiểm tra hội viên active
-            using (var cmd = new SqlCommand("SELECT active FROM members WHERE id=@1", conn, tx))
+            // kiểm tra hội viên active (khóa dòng members tránh race condition)
+            using (var cmd = new SqlCommand("SELECT active FROM members WITH (UPDLOCK, HOLDLOCK) WHERE id=@1", conn, tx))
             {
                 cmd.Parameters.AddWithValue("@1", bill.MemberId!.Value);
                 object? act = cmd.ExecuteScalar();
