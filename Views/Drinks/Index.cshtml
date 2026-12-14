@@ -2,19 +2,21 @@
 @{
     ViewData["Title"] = "Đồ uống";
     var cats = (List<NET108_LAB3_NHOM2_SD22301.DAL.CategoryDAL>)ViewBag.Categories;
+    string filterName = (string?)ViewBag.Name ?? "";
+    int? filterCategoryId = ViewBag.CategoryId as int?;
 }
 <div class="ad-page-header">
     <div><h1>Đồ uống</h1><div class="ad-sub">Quản lý thực đơn đồ uống</div></div>
     <div class="ad-actions"><a href="/Drinks/Create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Thêm mới</a></div>
 </div>
 <form method="get" class="row g-2 mb-3">
-    <div class="col-auto"><input type="text" name="name" class="form-control" placeholder="Tìm theo tên" value="@ViewBag.Name" /></div>
+    <div class="col-auto"><input type="text" name="name" class="form-control" placeholder="Tìm theo tên" value="@filterName" /></div>
     <div class="col-auto">
         <select name="categoryId" class="form-select">
             <option value="">-- Tất cả loại --</option>
             @foreach (var c in cats)
             {
-                <option value="@c.Id" selected="@(ViewBag.CategoryId == c.Id)">@c.Name</option>
+                <option value="@c.Id" selected="@(filterCategoryId == c.Id)">@c.Name</option>
             }
         </select>
     </div>
@@ -48,7 +50,7 @@
         @for (int p = 1; p <= ViewBag.TotalPages; p++)
         {
             <li class="page-item @(p == ViewBag.Page ? "active" : "")">
-                <a class="page-link" href="?name=@ViewBag.Name&categoryId=@ViewBag.CategoryId&page=@p">@p</a>
+                <a class="page-link" href="@Url.Action("Index", "Drinks", new { name = string.IsNullOrEmpty(filterName) ? null : filterName, categoryId = filterCategoryId, page = p })">@p</a>
             </li>
         }
     </ul></nav>
