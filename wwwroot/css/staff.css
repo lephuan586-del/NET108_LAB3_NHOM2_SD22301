@@ -26,14 +26,15 @@
 .stf-logo-icon { width:34px; height:34px; border-radius:9px; background:var(--brand); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:1rem; }
 .stf-logo b { font-size:.95rem; font-weight:700; display:block; line-height:1.15; }
 .stf-shift-chip { font-size:.7rem; background:var(--accent-soft); color:var(--accent); border-radius:20px; padding:.2rem .6rem; font-weight:600; white-space:nowrap; }
-.stf-tabs { display:flex; gap:.25rem; margin:0 auto; }
+.stf-tabs { display:flex; gap:.25rem; margin:0 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.stf-tabs::-webkit-scrollbar { display:none; }
 .stf-tab { display:flex; align-items:center; gap:.45rem; padding:.5rem .9rem; border-radius:20px; color:var(--text-2); text-decoration:none; font-size:.85rem; font-weight:600; border:0; background:transparent; position:relative; white-space:nowrap; }
 .stf-tab i { font-size:1rem; }
 .stf-tab:hover { background:var(--surface-2); color:var(--text); }
 .stf-tab.active { background:var(--accent-soft); color:var(--brand); }
 .stf-tab.active::after { content:''; position:absolute; left:15%; right:15%; bottom:-9px; height:2px; background:var(--accent); border-radius:2px; }
 .stf-tab .stf-badge { background:var(--warning-soft); color:var(--warning); font-size:.65rem; font-weight:700; border-radius:10px; padding:.05rem .45rem; }
-.stf-topbar-right { display:flex; align-items:center; gap:.4rem; margin-left:auto; }
+.stf-topbar-right { display:flex; align-items:center; gap:.4rem; margin-left:auto; flex-shrink:0; }
 .stf-clock { font-size:.85rem; font-weight:600; color:var(--text-2); font-variant-numeric:tabular-nums; }
 .stf-icon-btn { border:0; background:transparent; color:var(--text-2); font-size:1.15rem; padding:.4rem .5rem; border-radius:8px; position:relative; text-decoration:none; }
 .stf-icon-btn:hover { background:var(--surface-2); color:var(--text); }
@@ -46,16 +47,16 @@
     .stf-tabs { display:none; }
     .stf-clock, .stf-shift-chip { display:none; }
     .stf-bottomnav { display:flex; position:fixed; bottom:0; left:0; right:0; background:var(--surface); border-top:1px solid var(--border); z-index:1040; padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom)); }
-    .stf-bottomnav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:.45rem 0; color:var(--muted); text-decoration:none; font-size:.62rem; font-weight:600; }
+    .stf-bottomnav a { position:relative; flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:.45rem 0; color:var(--muted); text-decoration:none; font-size:.62rem; font-weight:600; }
     .stf-bottomnav a i { font-size:1.2rem; }
     .stf-bottomnav a.active { color:var(--accent); }
-    .stf-bottomnav .stf-badge { position:absolute; top:2px; right:calc(50% - 22px); }
+    .stf-bottomnav .stf-badge { position:absolute; top:2px; right:calc(50% - 22px); z-index:2; background:var(--warning-soft); color:var(--warning); font-size:.62rem; font-weight:700; border-radius:10px; padding:0 .35rem; }
     .stf-content { padding-bottom:70px; }
     .stf-content.pos-mode { padding-bottom:0; }
 }
 
 /* ===== Bootstrap overrides (.staff-shell) ===== */
-.staff-shell .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
+.staff-shell .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow-x:auto; }
 .staff-shell .table { --bs-table-bg:transparent; --bs-table-color:var(--text); margin-bottom:0; }
 .staff-shell .table thead th { font-size:.7rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border-strong); padding:.6rem .7rem; white-space:nowrap; }
 .staff-shell .table td { padding:.55rem .7rem; border-bottom:1px solid var(--border); vertical-align:middle; }
@@ -269,7 +270,7 @@ img.ad-thumb { width:40px; height:40px; border-radius:8px; object-fit:cover; bac
 }
 
 /* toast */
-.stf-toast-wrap { position:fixed; top:66px; right:16px; z-index:2000; display:flex; flex-direction:column; gap:.6rem; }
+.stf-toast-wrap { position:fixed; bottom:76px; right:16px; z-index:2000; display:flex; flex-direction:column; gap:.6rem; }
 .stf-toast { min-width:260px; max-width:360px; background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--success); border-radius:var(--radius); box-shadow:var(--shadow-md); padding:.8rem 1rem; display:flex; gap:.6rem; font-size:.875rem; animation:toastin .25s ease; }
 .stf-toast.error { border-left-color:var(--danger); }
 @keyframes toastin { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }

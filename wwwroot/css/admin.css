@@ -108,13 +108,21 @@
     .ad-overlay.show { display: block; position: fixed; inset: 0; background: rgba(31,26,23,.4); z-index: 1035; }
     .ad-main { margin-left: 0; }
     .sb-collapse-btn { display: none; }
-    .ad-hamburger { display: inline-flex; }
-    .ad-search-btn { min-width: 0; flex: 1; max-width: 320px; }
+    .ad-hamburger { display: inline-flex; flex-shrink: 0; }
+    .ad-search-btn { min-width: 0; flex: 0 1 auto; max-width: 240px; }
     .ad-topbar-sub { display: none; }
+}
+@media (max-width: 575.98px) {
+    .ad-topbar { padding: 0 .75rem; gap: .4rem; }
+    .ad-topbar-title { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+    .ad-search-btn { padding: .4rem .55rem; }
+    .ad-search-btn span, .ad-search-btn kbd { display: none; }
+    .ad-content { padding: .85rem; }
 }
 
 /* ============ BOOTSTRAP OVERRIDES ============ */
-.admin-shell .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.admin-shell .ad-main { min-width: 0; overflow-x: hidden; }
+.admin-shell .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto; }
 .admin-shell .card-header { background: var(--surface-2); border-bottom: 1px solid var(--border); font-weight: 600; }
 .admin-shell .table { --bs-table-bg: transparent; --bs-table-color: var(--text); margin-bottom: 0; }
 .admin-shell .table thead th { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border-strong); padding: .65rem .75rem; white-space: nowrap; }
@@ -226,7 +234,7 @@
 .ad-progress { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .ad-progress > div { height: 100%; background: var(--accent); border-radius: 4px; }
 
-.ad-toast-wrap { position: fixed; top: 76px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: .6rem; }
+.ad-toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: .6rem; }
 .ad-toast { min-width: 280px; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--success); border-radius: var(--radius); box-shadow: var(--shadow-md); padding: .8rem 1rem; display: flex; gap: .6rem; align-items: flex-start; animation: adtoastIn .25s ease; }
 .ad-toast.error { border-left-color: var(--danger); }
 .ad-toast .t-ico { color: var(--success); }
