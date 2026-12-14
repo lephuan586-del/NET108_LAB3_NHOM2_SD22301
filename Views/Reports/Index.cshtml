@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Báo cáo doanh thu";
-    var report = ViewBag.ReportData as (int Revenue, int BillCount, int Cancelled, int AvgPerBill, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)?;
+    var report = ViewBag.ReportData as (int Revenue, int BillCount, int Cancelled, int AvgPerBill, int GrossItemRevenue, int OtherDrinksQty, int OtherDrinksRevenue, int DiscountAndPoints, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)?;
     var fromStr = ViewBag.From?.ToString("yyyy-MM-dd") ?? "";
     var toStr = ViewBag.To?.ToString("yyyy-MM-dd") ?? "";
     int staffMax = report?.ByStaff.Count > 0 ? report.Value.ByStaff.Max(s => s.Revenue) : 1;
@@ -84,7 +84,8 @@
         <div class="col-lg-6">
             <div class="ad-card h-100">
                 <div class="ad-card-body">
-                    <div class="ad-card-title mb-3">Top 5 đồ uống bán chạy</div>
+                    <div class="ad-card-title mb-1">Doanh thu gộp theo món (trước giảm giá &amp; điểm)</div>
+                    <div class="ad-card-sub mb-3">Top 5 món bán chạy và đối chiếu tổng doanh thu thực thu</div>
                     @if (r.TopDrinks.Count == 0)
                     {
                         <div class="ad-empty"><i class="bi bi-cup-straw"></i><p>Không có dữ liệu</p></div>
@@ -92,7 +93,7 @@
                     else
                     {
                         <table class="table table-sm align-middle mb-0">
-                            <thead><tr><th>#</th><th>Đồ uống</th><th class="text-end">SL</th><th class="text-end">Doanh thu</th></tr></thead>
+                            <thead><tr><th>#</th><th>Đồ uống</th><th class="text-end">SL</th><th class="text-end">Doanh thu gộp</th></tr></thead>
                             <tbody>
                             @{ int rank = 0; }
                             @foreach (var t in r.TopDrinks)
@@ -108,7 +109,30 @@
                                     <td class="text-end fw-semibold">@t.Revenue.ToVnd()</td>
                                 </tr>
                             }
+                            @if (r.OtherDrinksQty > 0)
+                            {
+                                <tr>
+                                    <td class="text-muted">–</td>
+                                    <td class="text-muted">Các món khác</td>
+                                    <td class="text-end">@r.OtherDrinksQty</td>
+                                    <td class="text-end fw-semibold">@r.OtherDrinksRevenue.ToVnd()</td>
+                                </tr>
+                            }
                             </tbody>
+                            <tfoot>
+                                <tr class="table-light">
+                                    <th colspan="3">Tổng doanh thu gộp theo món</th>
+                                    <th class="text-end">@r.GrossItemRevenue.ToVnd()</th>
+                                </tr>
+                                <tr>
+                                    <td colspan="3" class="text-muted">Giảm giá &amp; điểm đã dùng</td>
+                                    <td class="text-end text-danger">-@r.DiscountAndPoints.ToVnd()</td>
+                                </tr>
+                                <tr class="table-light">
+                                    <th colspan="3">Tổng doanh thu thực thu (PAID)</th>
+                                    <th class="text-end text-primary">@r.Revenue.ToVnd()</th>
+                                </tr>
+                            </tfoot>
                         </table>
                     }
                 </div>
