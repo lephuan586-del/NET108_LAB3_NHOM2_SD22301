@@ -152,7 +152,13 @@
         const b = e.target.closest('[data-act]'); if (!b) return;
         const i = +b.dataset.i, l = S.lines[i]; if (!l) return;
         const act = b.dataset.act;
-        if (act === 'inc') { l.qty++; }
+        if (act === 'inc') {
+            if (l.qty >= 99) { toast('Số lượng mỗi món tối đa 99', true); return; }
+            const totalQty = S.lines.reduce((a, x) => a + x.qty, 0);
+            if (totalQty >= 500) { toast('Tổng số lượng tối đa 500 món/phiếu', true); return; }
+            l.qty++;
+            schedulePreview();
+        }
         else if (act === 'dec') { l.qty--; if (l.qty <= 0) removeLine(i, true); else schedulePreview(); }
         else if (act === 'del') removeLine(i, true);
         else if (act === 'edit') openOptionModal(l);

@@ -51,7 +51,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
-            int subtotal = details.Sum(d => d.Quantity * d.Price);
+            if (!TryComputeSubtotal(details, out int subtotal, out string? subErr))
+                return BadRequest(new { ok = false, message = subErr });
 
             // Hội viên (nếu có): phải active
             MemberDAL? member = null;
@@ -159,14 +160,15 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                     return BadRequest(new { ok = false, message = "Hội viên không tồn tại hoặc đã bị khóa" });
             }
 
-            int subtotal = details.Sum(d => d.Quantity * d.Price);
+            if (!TryComputeSubtotal(details, out int subtotal, out string? subErr))
+                return BadRequest(new { ok = false, message = subErr });
             var promoResult = PromotionDAL.GetBestForOrder(subtotal);
             int discount = promoResult?.Discount ?? 0;
 
             if (!ValidateAndComputePoints(member, req.PointsUsed, subtotal - discount, out int pointsUsed, out int pointValue, out string? ptErr))
                 return BadRequest(new { ok = false, message = ptErr });
 
-            int total = subtotal - discount - pointsUsed * pointValue;
+            int total = checked(subtotal - discount - pointsUsed * pointValue);
             if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
 
             bill.CardId = req.CardId;
@@ -301,7 +303,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
-            int subtotal = details.Sum(d => d.Quantity * d.Price);
+            if (!TryComputeSubtotal(details, out int subtotal, out string? subErr))
+                return BadRequest(new { ok = false, message = subErr });
 
             MemberDAL? member = null;
             if (req.MemberId.HasValue)
@@ -398,16 +401,48 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         /// <summary>
         /// Tra giá + tùy chọn đường/đá từ DB, trả null nếu có món lỗi
         /// </summary>
+        private static bool TryComputeSubtotal(List<BillDetailDAL> details, out int subtotal, out string? error)
+        {
+            subtotal = 0;
+            error = null;
+            long sum = 0;
+            foreach (var d in details)
+                sum += (long)d.Quantity * d.Price;
+            if (sum <= 0 || sum > PosLimits.MaxBillTotal)
+            {
+                error = $"Tổng tiền đơn hàng phải từ 1 đến {PosLimits.MaxBillTotal:N0}đ";
+                return false;
+            }
+            subtotal = checked((int)sum);
+            return true;
+        }
+
         private List<BillDetailDAL>? BuildDetails(List<BillItemInput>? items, out string error)
         {
             error = "";
             if (items == null || items.Count == 0) { error = "Giỏ hàng trống"; return null; }
+            if (items.Count > PosLimits.MaxLinesPerBill)
+            {
+                error = $"Số dòng món trong một phiếu tối đa {PosLimits.MaxLinesPerBill}";
+                return null;
+            }
             var validSugar = new[] { 0, 30, 50, 70, 100 };
             var validIce = new[] { "NONE", "LESS", "NORMAL", "MORE" };
             var result = new List<BillDetailDAL>();
+            long totalQty = 0;
             foreach (var item in items)
             {
-                if (item.Quantity <= 0) { error = "Số lượng phải lớn hơn 0"; return null; }
+                if (item.Quantity < PosLimits.MinQtyPerLine || item.Quantity > PosLimits.MaxQtyPerLine)
+                {
+                    error = $"Số lượng mỗi món phải từ {PosLimits.MinQtyPerLine} đến {PosLimits.MaxQtyPerLine}";
+                    return null;
+                }
+                totalQty += item.Quantity;
+                if (totalQty > PosLimits.MaxTotalQtyPerBill)
+                {
+                    error = $"Tổng số lượng món trong một phiếu tối đa {PosLimits.MaxTotalQtyPerBill}";
+                    return null;
+                }
                 var drink = DrinkDAL.GetById(item.DrinkId);
                 if (drink == null || !drink.Active) { error = "Có món không tồn tại hoặc đã ngừng bán"; return null; }
                 result.Add(new BillDetailDAL

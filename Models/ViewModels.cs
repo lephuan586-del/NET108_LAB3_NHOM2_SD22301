@@ -70,6 +70,16 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public string Email { get; set; } = "";
     }
 
+    // --- Giới hạn an toàn POS ---
+    public static class PosLimits
+    {
+        public const int MinQtyPerLine = 1;
+        public const int MaxQtyPerLine = 99;
+        public const int MaxLinesPerBill = 50;
+        public const int MaxTotalQtyPerBill = 500;
+        public const int MaxBillTotal = 100_000_000;
+    }
+
     // --- Giỏ hàng gửi lên server dạng JSON ---
     public class BillItemInput
     {
