@@ -90,12 +90,16 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         private bool ValidatePromo(PromotionFormViewModel m, int excludeId)
         {
+            m.Code = (m.Code ?? "").Trim();
+            m.Name = (m.Name ?? "").Trim();
+            ModelState.Clear();
+            TryValidateModel(m);
             if (string.IsNullOrWhiteSpace(m.Code) || string.IsNullOrWhiteSpace(m.Name))
             {
                 ModelState.AddModelError("", "Mã và tên khuyến mãi bắt buộc");
                 return false;
             }
-            if (PromotionDAL.ExistsCode(m.Code.Trim(), excludeId))
+            if (PromotionDAL.ExistsCode(m.Code, excludeId))
             {
                 ModelState.AddModelError("Code", "Mã khuyến mãi đã tồn tại");
                 return false;
@@ -105,7 +109,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ModelState.AddModelError("DiscountValue", "Mức giảm không hợp lệ (PERCENT <= 100)");
                 return false;
             }
-            if (m.EndDate < m.StartDate)
+            if (m.EndDate <= m.StartDate)
             {
                 ModelState.AddModelError("EndDate", "Ngày kết thúc phải sau ngày bắt đầu");
                 return false;

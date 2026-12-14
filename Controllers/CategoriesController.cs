@@ -41,13 +41,18 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Create(CategoryDAL model)
         {
+            model.Name = (model.Name ?? "").Trim();
+            model.Description = model.Description?.Trim();
             if (string.IsNullOrWhiteSpace(model.Name))
                 ModelState.AddModelError("Name", "Tên danh mục bắt buộc");
-            else if (CategoryDAL.ExistsName(model.Name.Trim()))
+            else if (model.Name.Length > 250)
+                ModelState.AddModelError("Name", "Tên danh mục tối đa 250 ký tự");
+            else if (CategoryDAL.ExistsName(model.Name))
                 ModelState.AddModelError("Name", "Tên danh mục đã tồn tại");
+            if (model.Description != null && model.Description.Length > 250)
+                ModelState.AddModelError("Description", "Mô tả tối đa 250 ký tự");
             if (!ModelState.IsValid) return View("Form", model);
 
-            model.Name = model.Name.Trim();
             new CategoryDAL { Name = model.Name, Description = model.Description, Active = model.Active }.Insert();
             TempData["Msg"] = "Thêm danh mục thành công";
             return RedirectToAction(nameof(Index));
@@ -67,15 +72,21 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Edit(CategoryDAL model)
         {
+            model.Name = (model.Name ?? "").Trim();
+            model.Description = model.Description?.Trim();
             if (string.IsNullOrWhiteSpace(model.Name))
                 ModelState.AddModelError("Name", "Tên danh mục bắt buộc");
-            else if (CategoryDAL.ExistsName(model.Name.Trim(), model.Id))
+            else if (model.Name.Length > 250)
+                ModelState.AddModelError("Name", "Tên danh mục tối đa 250 ký tự");
+            else if (CategoryDAL.ExistsName(model.Name, model.Id))
                 ModelState.AddModelError("Name", "Tên danh mục đã tồn tại");
+            if (model.Description != null && model.Description.Length > 250)
+                ModelState.AddModelError("Description", "Mô tả tối đa 250 ký tự");
             if (!ModelState.IsValid) return View("Form", model);
 
             var c = CategoryDAL.GetById(model.Id);
             if (c == null) return NotFound();
-            c.Name = model.Name.Trim();
+            c.Name = model.Name;
             c.Description = model.Description;
             c.Active = model.Active;
             c.Update();

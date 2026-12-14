@@ -34,17 +34,34 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(ProfileViewModel model)
         {
-            if (!ModelState.IsValid) return View(model);
+            model.FullName = (model.FullName ?? "").Trim();
+            model.Phone = (model.Phone ?? "").Trim();
+            model.Email = (model.Email ?? "").Trim();
+            ModelState.Clear();
+            if (!TryValidateModel(model)) return View(model);
             if (UserDAL.ExistsEmail(model.Email, model.Id))
             {
                 ModelState.AddModelError("Email", "Email đã được tài khoản khác sử dụng");
                 return View(model);
             }
+            if (UserDAL.ExistsPhone(model.Phone, model.Id))
+            {
+                ModelState.AddModelError("Phone", "Số điện thoại đã được tài khoản khác sử dụng");
+                return View(model);
+            }
             var u = CurrentUser();
             if (u == null) return RedirectToAction("Login", "Login");
-            if (!u.UpdateProfile(model.FullName.Trim(), model.Phone.Trim(), model.Email.Trim()))
+            try
             {
-                TempData["Error"] = "Cập nhật thất bại";
+                if (!u.UpdateProfile(model.FullName, model.Phone, model.Email))
+                {
+                    TempData["Error"] = "Cập nhật thất bại";
+                    return View(model);
+                }
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+            {
+                ModelState.AddModelError("", "Email hoặc số điện thoại đã tồn tại");
                 return View(model);
             }
 
