@@ -178,9 +178,34 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         public IActionResult Index(string? keyword, bool? active, int page = 1)
         {
             var (items, total) = MemberDAL.Search(keyword, active, page, PageSize);
+            var pg = Utils.PaginationUtil.Normalize(page, PageSize, total);
             ViewBag.Keyword = keyword; ViewBag.Active = active;
-            ViewBag.Page = page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize);
+            ViewBag.Page = pg.Page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize);
             return View(items);
+        }
+
+        [HttpPost]
+        [Authorize(Policy = "ManagerOnly")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var m = MemberDAL.GetById(id);
+            if (m == null) return NotFound();
+            if (BillDAL.CountByMember(id) > 0)
+            {
+                TempData["Error"] = "Không thể xóa hội viên đã có hóa đơn; vui lòng dùng chức năng khóa tài khoản";
+                return RedirectToAction(nameof(Index));
+            }
+            try
+            {
+                MemberDAL.Delete(id);
+                TempData["Msg"] = "Đã xóa hội viên";
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)
+            {
+                TempData["Error"] = "Không thể xóa hội viên đang được tham chiếu trong dữ liệu giao dịch";
+            }
+            return RedirectToAction(nameof(Index));
         }
 
         // UC18: khóa/mở khóa

@@ -31,22 +31,34 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Create(UserCreateViewModel model)
         {
-            if (!ModelState.IsValid) return View("Form", model);
-            if (UserDAL.ExistsEmail(model.Email.Trim()))
+            model.FullName = (model.FullName ?? "").Trim();
+            model.Phone = (model.Phone ?? "").Trim();
+            model.Email = (model.Email ?? "").Trim();
+            ModelState.Clear();
+            if (!TryValidateModel(model)) return View("Form", model);
+            if (UserDAL.ExistsEmail(model.Email))
                 ModelState.AddModelError("Email", "Email đã tồn tại");
-            if (UserDAL.ExistsPhone(model.Phone.Trim()))
+            if (UserDAL.ExistsPhone(model.Phone))
                 ModelState.AddModelError("Phone", "Số điện thoại đã tồn tại");
             if (!ModelState.IsValid) return View("Form", model);
 
-            new UserDAL
+            try
             {
-                Email = model.Email.Trim(),
-                Password = AuthUtil.HashPassword(model.Password),
-                FullName = model.FullName.Trim(),
-                Phone = model.Phone.Trim(),
-                Role = model.Role,
-                Active = model.Active
-            }.Insert();
+                new UserDAL
+                {
+                    Email = model.Email,
+                    Password = AuthUtil.HashPassword(model.Password),
+                    FullName = model.FullName,
+                    Phone = model.Phone,
+                    Role = model.Role,
+                    Active = model.Active
+                }.Insert();
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+            {
+                ModelState.AddModelError("", "Email hoặc số điện thoại đã tồn tại");
+                return View("Form", model);
+            }
             TempData["Msg"] = "Tạo tài khoản thành công";
             return RedirectToAction(nameof(Index));
         }
@@ -67,22 +79,33 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Edit(UserEditViewModel model)
         {
-            if (!ModelState.IsValid) return View("Form", model);
-            if (UserDAL.ExistsEmail(model.Email.Trim(), model.Id))
+            model.FullName = (model.FullName ?? "").Trim();
+            model.Phone = (model.Phone ?? "").Trim();
+            model.Email = (model.Email ?? "").Trim();
+            ModelState.Clear();
+            if (!TryValidateModel(model)) return View("Form", model);
+            if (UserDAL.ExistsEmail(model.Email, model.Id))
                 ModelState.AddModelError("Email", "Email đã tồn tại");
-            if (UserDAL.ExistsPhone(model.Phone.Trim(), model.Id))
+            if (UserDAL.ExistsPhone(model.Phone, model.Id))
                 ModelState.AddModelError("Phone", "Số điện thoại đã tồn tại");
             if (!ModelState.IsValid) return View("Form", model);
 
             var u = UserDAL.GetById(model.Id);
             if (u == null) return NotFound();
-            u.FullName = model.FullName.Trim();
-            u.Phone = model.Phone.Trim();
-            u.Email = model.Email.Trim();
+            u.FullName = model.FullName;
+            u.Phone = model.Phone;
+            u.Email = model.Email;
             u.Role = model.Role;
             u.Active = model.Active;
-            // Update() ghi cả password cũ (đã load từ DB) nên không đổi mật khẩu
-            u.Update();
+            try
+            {
+                u.Update();
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+            {
+                ModelState.AddModelError("", "Email hoặc số điện thoại đã tồn tại");
+                return View("Form", model);
+            }
             TempData["Msg"] = "Cập nhật tài khoản thành công";
             return RedirectToAction(nameof(Index));
         }

@@ -42,13 +42,16 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
 
     public class ChangePasswordViewModel
     {
+        [Display(Name = "Mật khẩu hiện tại")]
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu hiện tại")]
         public string CurrentPassword { get; set; } = "";
 
+        [Display(Name = "Mật khẩu mới")]
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu mới")]
         [MinLength(6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")]
         public string NewPassword { get; set; } = "";
 
+        [Display(Name = "Xác nhận mật khẩu")]
         [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu")]
         [Compare(nameof(NewPassword), ErrorMessage = "Mật khẩu nhập lại không khớp")]
         public string ConfirmPassword { get; set; } = "";
@@ -58,16 +61,32 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Họ và tên")]
         [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
         public string FullName { get; set; } = "";
 
+        [Display(Name = "Số điện thoại")]
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [StringLength(10, ErrorMessage = "Số điện thoại gồm 10 chữ số")]
         [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
         public string Phone { get; set; } = "";
 
+        [Display(Name = "Email")]
         [Required(ErrorMessage = "Vui lòng nhập email")]
+        [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]
         public string Email { get; set; } = "";
+    }
+
+    // --- Giới hạn an toàn POS ---
+    public static class PosLimits
+    {
+        public const int MinQtyPerLine = 1;
+        public const int MaxQtyPerLine = 99;
+        public const int MaxLinesPerBill = 50;
+        public const int MaxTotalQtyPerBill = 500;
+        public const int MaxBillTotal = 100_000_000;
     }
 
     // --- Giỏ hàng gửi lên server dạng JSON ---
@@ -86,28 +105,38 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public int? CardId { get; set; }
         public bool PayNow { get; set; } // true = thanh toán luôn (PAID), false = lưu PENDING
         public int? MemberId { get; set; } // hội viên gắn vào phiếu
+        [Range(0, int.MaxValue, ErrorMessage = "Số điểm sử dụng không hợp lệ")]
         public int PointsUsed { get; set; } // số điểm dùng (0 = không dùng)
         public string? PaymentMethod { get; set; } // CASH / TRANSFER / CARD (khi PayNow)
         public int? CashReceived { get; set; } // tiền khách đưa (tiền mặt)
         public bool ConfirmReceived { get; set; } // xác nhận đã nhận tiền (TRANSFER/CARD)
+        public string? RequestId { get; set; } // chống gửi trùng từ client
     }
 
     // --- Quản lý nhân viên ---
     public class UserCreateViewModel
     {
+        [Display(Name = "Họ và tên")]
         [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
         public string FullName { get; set; } = "";
 
+        [Display(Name = "Số điện thoại")]
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [StringLength(10, ErrorMessage = "Số điện thoại gồm 10 chữ số")]
         [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
         public string Phone { get; set; } = "";
 
+        [Display(Name = "Email")]
         [Required(ErrorMessage = "Vui lòng nhập email")]
+        [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]
         public string Email { get; set; } = "";
 
+        [Display(Name = "Mật khẩu ban đầu")]
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu ban đầu")]
         [MinLength(6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")]
+        [StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự")]
         public string Password { get; set; } = "";
 
         public bool Role { get; set; } // false = Nhân viên, true = Quản lý
@@ -118,14 +147,20 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Họ và tên")]
         [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
         public string FullName { get; set; } = "";
 
+        [Display(Name = "Số điện thoại")]
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [StringLength(10, ErrorMessage = "Số điện thoại gồm 10 chữ số")]
         [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
         public string Phone { get; set; } = "";
 
+        [Display(Name = "Email")]
         [Required(ErrorMessage = "Vui lòng nhập email")]
+        [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]
         public string Email { get; set; } = "";
 
@@ -138,10 +173,13 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Loại đồ uống")]
         [Required(ErrorMessage = "Vui lòng chọn loại đồ uống")]
         public int CategoryId { get; set; }
 
+        [Display(Name = "Tên đồ uống")]
         [Required(ErrorMessage = "Vui lòng nhập tên đồ uống")]
+        [StringLength(250, ErrorMessage = "Tên đồ uống tối đa 250 ký tự")]
         public string Name { get; set; } = "";
 
         [Range(1, int.MaxValue, ErrorMessage = "Giá phải lớn hơn 0")]
@@ -160,20 +198,28 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     public class AdjustBillViewModel
     {
         [Required(ErrorMessage = "Vui lòng nhập lý do điều chỉnh")]
+        [StringLength(250, ErrorMessage = "Lý do tối đa 250 ký tự")]
         public string Reason { get; set; } = "";
         public string? PaymentMethod { get; set; }
+        public int? CashReceived { get; set; }
     }
 
     // --- Hội viên ---
     public class MemberRegisterViewModel
     {
+        [Display(Name = "Họ và tên")]
         [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
         public string FullName { get; set; } = "";
 
+        [Display(Name = "Số điện thoại")]
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [StringLength(10, ErrorMessage = "Số điện thoại gồm 10 chữ số")]
         [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
         public string Phone { get; set; } = "";
 
+        [Display(Name = "Email")]
+        [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]
         public string? Email { get; set; }
 
@@ -188,13 +234,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Họ và tên")]
         [Required(ErrorMessage = "Vui lòng nhập họ tên")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
         public string FullName { get; set; } = "";
 
+        [Display(Name = "Số điện thoại")]
         [Required(ErrorMessage = "Vui lòng nhập số điện thoại")]
+        [StringLength(10, ErrorMessage = "Số điện thoại gồm 10 chữ số")]
         [RegularExpression(@"^\d{10}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số")]
         public string Phone { get; set; } = "";
 
+        [Display(Name = "Email")]
+        [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]
         public string? Email { get; set; }
 
@@ -218,10 +270,14 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Mã khuyến mãi")]
         [Required(ErrorMessage = "Vui lòng nhập mã khuyến mãi")]
+        [StringLength(20, ErrorMessage = "Mã khuyến mãi tối đa 20 ký tự")]
         public string Code { get; set; } = "";
 
+        [Display(Name = "Tên khuyến mãi")]
         [Required(ErrorMessage = "Vui lòng nhập tên khuyến mãi")]
+        [StringLength(100, ErrorMessage = "Tên khuyến mãi tối đa 100 ký tự")]
         public string Name { get; set; } = "";
 
         [Required(ErrorMessage = "Vui lòng chọn loại giảm")]

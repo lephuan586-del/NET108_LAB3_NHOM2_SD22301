@@ -169,8 +169,9 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             List<object> ps = new List<object> { (object?)keyword ?? DBNull.Value, active.HasValue ? active.Value : (object)DBNull.Value };
             object? totalObj = DBUtil.executeScalar($"SELECT COUNT(*) FROM members {where}", ps);
             int total = Convert.ToInt32(totalObj);
-            ps.Add((page - 1) * pageSize);
-            ps.Add(pageSize);
+            var pg = Utils.PaginationUtil.Normalize(page, pageSize, total);
+            ps.Add(pg.Offset);
+            ps.Add(pg.PageSize);
             string sql = $"SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members {where} ORDER BY id OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY";
             DataTable dt = DBUtil.queryDataTable(sql, ps);
             List<MemberDAL> list = new List<MemberDAL>();

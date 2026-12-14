@@ -34,16 +34,16 @@
             <input name="Password" type="password" class="form-control" />
         </div>
     }
-    <input type="hidden" name="Role" value="false" />
     <div class="form-check mb-2">
-        <input type="checkbox" name="Role" value="true" class="form-check-input" id="role" checked="@role" />
+        <input type="checkbox" name="Role" value="true" class="form-check-input" id="role" @(role ? "checked" : "") />
         <label class="form-check-label" for="role">Quản lý (bỏ chọn = Nhân viên)</label>
     </div>
-    <input type="hidden" name="Active" value="false" />
+    <input type="hidden" name="Role" value="false" />
     <div class="form-check mb-3">
-        <input type="checkbox" name="Active" value="true" class="form-check-input" id="active" checked="@active" />
+        <input type="checkbox" name="Active" value="true" class="form-check-input" id="active" @(active ? "checked" : "") />
         <label class="form-check-label" for="active">Hoạt động</label>
     </div>
+    <input type="hidden" name="Active" value="false" />
     <button class="btn btn-primary">Lưu</button>
     <a href="/Users/Index" class="btn btn-outline-secondary">Hủy</a>
 </form>

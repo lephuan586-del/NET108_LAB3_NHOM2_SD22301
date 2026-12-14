@@ -22,9 +22,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         public IActionResult Index(string? name, int? categoryId, int page = 1)
         {
             var (items, total) = DrinkDAL.Search(name, categoryId, page, PageSize);
+            var pg = Utils.PaginationUtil.Normalize(page, PageSize, total);
             ViewBag.Name = name; ViewBag.CategoryId = categoryId;
             ViewBag.Categories = CategoryDAL.GetAll();
-            ViewBag.Page = page;
+            ViewBag.Page = pg.Page;
             ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize);
             return View(items);
         }
@@ -124,6 +125,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id, bool confirm = true) => DeleteConfirmed(id);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult DeleteConfirmed(int id)
         {
             var d = DrinkDAL.GetById(id);
@@ -136,9 +141,16 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             else
             {
-                DrinkDAL.Delete(id);
-                FileUtil.DeleteImage(d.Image, _env);
-                TempData["Msg"] = "Đã xóa đồ uống";
+                try
+                {
+                    DrinkDAL.Delete(id);
+                    FileUtil.DeleteImage(d.Image, _env);
+                    TempData["Msg"] = "Đã xóa đồ uống";
+                }
+                catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)
+                {
+                    TempData["Error"] = "Không thể xóa: đồ uống đang được tham chiếu trong hóa đơn";
+                }
             }
             return RedirectToAction(nameof(Index));
         }

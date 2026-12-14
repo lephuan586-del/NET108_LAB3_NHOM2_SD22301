@@ -152,7 +152,13 @@
         const b = e.target.closest('[data-act]'); if (!b) return;
         const i = +b.dataset.i, l = S.lines[i]; if (!l) return;
         const act = b.dataset.act;
-        if (act === 'inc') { l.qty++; }
+        if (act === 'inc') {
+            if (l.qty >= 99) { toast('Số lượng mỗi món tối đa 99', true); return; }
+            const totalQty = S.lines.reduce((a, x) => a + x.qty, 0);
+            if (totalQty >= 500) { toast('Tổng số lượng tối đa 500 món/phiếu', true); return; }
+            l.qty++;
+            schedulePreview();
+        }
         else if (act === 'dec') { l.qty--; if (l.qty <= 0) removeLine(i, true); else schedulePreview(); }
         else if (act === 'del') removeLine(i, true);
         else if (act === 'edit') openOptionModal(l);
@@ -446,7 +452,6 @@
     async function openBillsDrawer(url, title) {
         $('drawerTitle').textContent = title;
         $('drawerBody').innerHTML = '<div class="ad-skeleton" style="height:60px"></div>';
-        new bootstrap.Offcanvas ? null : null;
         $('drawerOverlay').classList.add('show'); $('drawer').classList.add('show');
         try {
             const r = await fetch(url); const j = await r.json();
@@ -467,34 +472,60 @@
     function closeDrawer() { $('drawerOverlay').classList.remove('show'); $('drawer').classList.remove('show'); }
 
     // ---------- Lưu / Thanh toán ----------
-    function payload(payNow, pay) {
+    function newRequestId() {
+        return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+    }
+    function payload(payNow, pay, requestId) {
         return {
             items: S.lines.map(l => ({ drinkId: l.drinkId, quantity: l.qty, note: l.note || null, sugarLevel: l.sugar, iceLevel: l.ice })),
             cardId: S.cardId, memberId: S.member?.id || null, pointsUsed: S.pointsUsed,
-            payNow, paymentMethod: pay?.method, cashReceived: pay?.cash, confirmReceived: pay?.confirm
+            payNow, paymentMethod: pay?.method, cashReceived: pay?.cash, confirmReceived: pay?.confirm,
+            requestId: requestId || null
         };
     }
     async function submit(payNow, pay) {
         if (!S.lines.length || S.paying) return;
-        S.paying = true; btnSave.disabled = true; if (btnPay) btnPay.disabled = true;
+        S.paying = true;
+        btnSave.disabled = true;
+        if (btnPay) btnPay.disabled = true;
+        const confirmBtn = $('btnConfirmPay');
+        if (confirmBtn) confirmBtn.disabled = true;
+
+        const reqId = newRequestId();
+        let j = null;
         try {
-            const r = await fetch(SAVE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN }, body: JSON.stringify(payload(payNow, pay)) });
-            const j = await r.json();
-            if (j.ok) {
-                if (payNow) showSuccess(j);
-                else {
+            const r = await fetch(SAVE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN },
+                body: JSON.stringify(payload(payNow, pay, reqId))
+            });
+            j = await r.json();
+        } catch (e) {
+            toast('Mất kết nối, thử lại', true);
+            if (pay) $('payError').innerHTML = '<div class="alert alert-danger py-2 mb-0">Mất kết nối, vui lòng thử lại</div>';
+            S.paying = false; btnSave.disabled = false; if (btnPay) btnPay.disabled = false; updateConfirmBtn(); renderTotals();
+            return;
+        }
+
+        try {
+            if (j && j.ok) {
+                if (payNow) {
+                    showSuccess(j);
+                } else {
                     toast(`Đã lưu phiếu ${j.code || ''}`, false);
                     clearCart();
                 }
             } else {
-                toast(j.message || 'Lưu thất bại', true);
-                if (pay) $('payError').innerHTML = `<div class="alert alert-danger py-2 mb-0">${esc(j.message || 'Lỗi')}</div>`;
+                const msg = (j && j.message) ? j.message : 'Lưu thất bại';
+                toast(msg, true);
+                if (pay) $('payError').innerHTML = `<div class="alert alert-danger py-2 mb-0">${esc(msg)}</div>`;
             }
-        } catch (e) {
-            toast('Mất kết nối, thử lại', true);
-            if (pay) $('payError').innerHTML = '<div class="alert alert-danger py-2 mb-0">Mất kết nối, vui lòng thử lại</div>';
+        } catch (uiErr) {
+            console.error('Lỗi hiển thị kết quả:', uiErr);
+            toast((j && j.ok) ? `Đã tạo phiếu ${j.code || ''} nhưng lỗi hiển thị giao diện` : 'Có lỗi xảy ra', true);
+            if (j && j.ok) clearCart();
         } finally {
-            S.paying = false; btnSave.disabled = false; if (btnPay) btnPay.disabled = false; renderTotals();
+            S.paying = false; btnSave.disabled = false; if (btnPay) btnPay.disabled = false; updateConfirmBtn(); renderTotals();
         }
     }
     $('btnNew').addEventListener('click', () => { if (!S.lines.length || confirm('Làm mới phiếu? Giỏ hàng hiện tại sẽ bị xóa.')) clearCart(); });
@@ -583,7 +614,7 @@
     // ---------- Thành công ----------
     function showSuccess(j) {
         const change = S.payMethod === 'CASH' ? S.cash - (j.total ?? S.preview.total) : 0;
-        $('successBody').innerHTML = `
+        $('successWrap').innerHTML = `
             <div class="text-center py-3">
                 <i class="bi bi-check-circle-fill" style="font-size:3rem;color:var(--success)"></i>
                 <h5 class="mt-2">Thanh toán thành công</h5>
@@ -617,8 +648,7 @@
         // chuyển payModal sang hiển thị kết quả
         $('payModalLabel').textContent = 'Hoàn tất';
         $('payBody').classList.add('d-none'); $('successWrap').classList.remove('d-none');
-        sessionStorage.removeItem('posDraft');
-        S.lines = [];
+        clearCart();
     }
     // reset modal khi đóng
     payModalEl.addEventListener('hidden.bs.modal', () => {

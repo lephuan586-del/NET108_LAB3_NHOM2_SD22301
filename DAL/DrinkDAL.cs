@@ -124,8 +124,9 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             List<object> ps = new List<object> { (object?)name ?? DBNull.Value, (object?)categoryId ?? DBNull.Value };
             object? totalObj = DBUtil.executeScalar($"SELECT COUNT(*) FROM drinks d {where}", ps);
             int total = Convert.ToInt32(totalObj);
-            ps.Add((page - 1) * pageSize);
-            ps.Add(pageSize);
+            var pg = Utils.PaginationUtil.Normalize(page, pageSize, total);
+            ps.Add(pg.Offset);
+            ps.Add(pg.PageSize);
             string sql = $"SELECT d.id, d.category_id, c.name AS category_name, d.name, d.price, d.image, d.description, d.active FROM drinks d JOIN categories c ON c.id = d.category_id {where} ORDER BY d.id OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY";
             DataTable dt = DBUtil.queryDataTable(sql, ps);
             List<DrinkDAL> list = new List<DrinkDAL>();

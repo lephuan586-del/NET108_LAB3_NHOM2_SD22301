@@ -49,9 +49,14 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             sb.AppendLine("Tổng doanh thu,Số hóa đơn");
             sb.AppendLine($"{data.Value.Revenue},{data.Value.BillCount}");
             sb.AppendLine();
-            sb.AppendLine("Top đồ uống bán chạy,Số lượng,Doanh thu");
+            sb.AppendLine("Doanh thu gộp theo món (trước giảm giá & điểm),Số lượng,Doanh thu");
             foreach (var t in data.Value.TopDrinks)
                 sb.AppendLine($"{t.Name},{t.Qty},{t.Revenue}");
+            if (data.Value.OtherDrinksQty > 0)
+                sb.AppendLine($"Các món khác,{data.Value.OtherDrinksQty},{data.Value.OtherDrinksRevenue}");
+            sb.AppendLine($"Tổng doanh thu gộp,,{data.Value.GrossItemRevenue}");
+            sb.AppendLine($"Giảm giá & điểm đã dùng,,-{data.Value.DiscountAndPoints}");
+            sb.AppendLine($"Tổng doanh thu thực thu,,{data.Value.Revenue}");
             sb.AppendLine();
             sb.AppendLine("Nhân viên,Doanh thu");
             foreach (var s in data.Value.ByStaff)
@@ -132,7 +137,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return (newM, mRev, wRev, pE, pU, top);
         }
 
-        private (int Revenue, int BillCount, int Cancelled, int AvgPerBill, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)? GetReportData(DateTime? from, DateTime? to)
+        private (int Revenue, int BillCount, int Cancelled, int AvgPerBill, int GrossItemRevenue, int OtherDrinksQty, int OtherDrinksRevenue, int DiscountAndPoints, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)? GetReportData(DateTime? from, DateTime? to)
         {
             List<object> ps = new List<object>
             {
@@ -142,7 +147,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             string dateWhere = "(@1 IS NULL OR b.created_at >= @1) AND (@2 IS NULL OR b.created_at < DATEADD(day,1,@2)) AND b.status = 'PAID'";
             string dateWhereAll = "(@1 IS NULL OR b.created_at >= @1) AND (@2 IS NULL OR b.created_at < DATEADD(day,1,@2))";
 
-            var dtSum = DBUtil.queryDataTable($"SELECT ISNULL(SUM(total),0) AS revenue, COUNT(*) AS cnt FROM bills b WHERE {dateWhere}", ps);
+            var dtSum = DBUtil.queryDataTable($"SELECT ISNULL(SUM(CAST(total AS BIGINT)),0) AS revenue, COUNT(*) AS cnt FROM bills b WHERE {dateWhere}", ps);
             int revenue = Convert.ToInt32(dtSum.Rows[0]["revenue"]);
             int billCount = Convert.ToInt32(dtSum.Rows[0]["cnt"]);
             if (billCount == 0) return null;
@@ -152,24 +157,34 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             int avg = billCount > 0 ? revenue / billCount : 0;
 
             // Doanh thu theo ngày trong kỳ
-            var dtDay = DBUtil.queryDataTable($@"SELECT CAST(b.created_at AS date) AS d, SUM(b.total) AS rev
+            var dtDay = DBUtil.queryDataTable($@"SELECT CAST(b.created_at AS date) AS d, SUM(CAST(b.total AS BIGINT)) AS rev
                 FROM bills b WHERE {dateWhere} GROUP BY CAST(b.created_at AS date) ORDER BY d", ps);
             var daily = dtDay.Rows.Cast<System.Data.DataRow>().Select(r =>
                 (Convert.ToDateTime(r["d"]), Convert.ToInt32(r["rev"]))).ToList();
 
-            var dtTop = DBUtil.queryDataTable($@"SELECT TOP 5 d.name, SUM(bd.quantity) AS qty, SUM(bd.quantity*bd.price) AS revenue
+            var dtGross = DBUtil.queryDataTable($@"SELECT ISNULL(SUM(CAST(bd.quantity AS BIGINT)),0) AS qty, ISNULL(SUM(CAST(bd.quantity AS BIGINT)*bd.price),0) AS gross
+                FROM bill_details bd JOIN bills b ON b.id = bd.bill_id
+                WHERE {dateWhere}", ps);
+            int totalQty = Convert.ToInt32(dtGross.Rows[0]["qty"]);
+            int grossItemRevenue = Convert.ToInt32(dtGross.Rows[0]["gross"]);
+
+            var dtTop = DBUtil.queryDataTable($@"SELECT TOP 5 d.name, SUM(bd.quantity) AS qty, SUM(CAST(bd.quantity AS BIGINT)*bd.price) AS revenue
                 FROM bill_details bd JOIN bills b ON b.id = bd.bill_id JOIN drinks d ON d.id = bd.drink_id
                 WHERE {dateWhere} GROUP BY d.name ORDER BY revenue DESC", ps);
             var top = dtTop.Rows.Cast<System.Data.DataRow>().Select(r =>
                 (r["name"].ToString() ?? "", Convert.ToInt32(r["qty"]), Convert.ToInt32(r["revenue"]))).ToList();
 
-            var dtStaff = DBUtil.queryDataTable($@"SELECT u.full_name AS name, SUM(b.total) AS revenue
+            int otherQty = Math.Max(0, totalQty - top.Sum(t => t.Item2));
+            int otherRev = Math.Max(0, grossItemRevenue - top.Sum(t => t.Item3));
+            int discountAndPoints = grossItemRevenue - revenue;
+
+            var dtStaff = DBUtil.queryDataTable($@"SELECT u.full_name AS name, SUM(CAST(b.total AS BIGINT)) AS revenue
                 FROM bills b JOIN users u ON u.id = b.user_id
                 WHERE {dateWhere} GROUP BY u.full_name ORDER BY revenue DESC", ps);
             var staff = dtStaff.Rows.Cast<System.Data.DataRow>().Select(r =>
                 (r["name"].ToString() ?? "", Convert.ToInt32(r["revenue"]))).ToList();
 
-            return (revenue, billCount, cancelled, avg, daily, top, staff);
+            return (revenue, billCount, cancelled, avg, grossItemRevenue, otherQty, otherRev, discountAndPoints, daily, top, staff);
         }
     }
 }
