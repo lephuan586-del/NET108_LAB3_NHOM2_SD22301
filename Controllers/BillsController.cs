@@ -12,6 +12,12 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
     {
         private const int PageSize = 10;
         private static readonly ConcurrentDictionary<string, (DateTime At, int Id, string Code, int Total)> _recentRequests = new();
+        private readonly ILogger<BillsController> _logger;
+
+        public BillsController(ILogger<BillsController> logger)
+        {
+            _logger = logger;
+        }
 
         // UC05: màn hình tạo phiếu bán hàng
         [HttpGet]
@@ -80,7 +86,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             {
                 UserId = AuthUtil.UserId(User),
                 CardId = req.CardId,
-                Code = BillDAL.NextCode(),
+                Code = "",
                 CreatedAt = DateTime.Now,
                 Total = total,
                 Status = req.PayNow ? "PAID" : "PENDING",
@@ -93,8 +99,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 MemberId = member?.Id,
                 PromotionId = promoId
             };
-            int id = BillDAL.CreateWithDetails(bill, details);
-            if (id == 0) return BadRequest(new { ok = false, message = "Lưu phiếu thất bại (kiểm tra lại điểm hội viên)" });
+            int id = BillDAL.CreateWithDetails(bill, details, out string? createErr);
+            if (id == 0)
+            {
+                _logger.LogWarning("Create bill failed for user {UserId}, reason={Reason}", AuthUtil.UserId(User), createErr);
+                string errMsg = createErr switch
+                {
+                    "POINTS" => "Điểm hội viên không đủ, vui lòng kiểm tra lại",
+                    "MEMBER" => "Hội viên không hợp lệ hoặc đã bị khóa",
+                    "DUPLICATE" => "Hệ thống đang bận khi cấp mã hóa đơn, vui lòng thử lại",
+                    _ => "Lưu phiếu thất bại, vui lòng thử lại"
+                };
+                return BadRequest(new { ok = false, message = errMsg });
+            }
             if (!string.IsNullOrWhiteSpace(req.RequestId))
             {
                 string reqKey = $"{AuthUtil.UserId(User)}:{req.RequestId.Trim()}";

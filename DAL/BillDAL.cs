@@ -215,47 +215,83 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// <summary>
         /// Tạo phiếu + chi tiết trong 1 transaction. Trả về Id phiếu (0 nếu lỗi)
         /// </summary>
-        public static int CreateWithDetails(BillDAL bill, List<BillDetailDAL> details)
+        public static int CreateWithDetails(BillDAL bill, List<BillDetailDAL> details) =>
+            CreateWithDetails(bill, details, out _);
+
+        /// <summary>
+        /// Tạo phiếu + chi tiết trong 1 transaction (sinh mã an toàn đồng thời, thử lại tối đa 3 lần khi trùng mã).
+        /// Trả về Id phiếu (0 nếu lỗi) và mã lỗi qua errorCode.
+        /// </summary>
+        public static int CreateWithDetails(BillDAL bill, List<BillDetailDAL> details, out string? errorCode)
         {
-            using (var conn = new Microsoft.Data.SqlClient.SqlConnection(DBUtil.connString))
+            errorCode = null;
+            for (int attempt = 1; attempt <= 3; attempt++)
             {
-                conn.Open();
-                using (var tx = conn.BeginTransaction())
+                using (var conn = new SqlConnection(DBUtil.connString))
                 {
-                    try
+                    conn.Open();
+                    using (var tx = conn.BeginTransaction())
                     {
-                        using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
-                            "INSERT INTO bills (user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id) VALUES (@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15); SELECT SCOPE_IDENTITY();", conn, tx))
+                        try
                         {
-                            DBUtil.AddParameters(cmd, new List<object>
+                            bill.Code = NextCodeInTx(conn, tx);
+                            using (var cmd = new SqlCommand(
+                                "INSERT INTO bills (user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id) VALUES (@1,@2,@3,@4,@5,@6,@7,@8,@9,@10,@11,@12,@13,@14,@15); SELECT SCOPE_IDENTITY();", conn, tx))
                             {
-                                bill.UserId, bill.CardId ?? (object)DBNull.Value, bill.Code, bill.CreatedAt, bill.Total,
-                                bill.Status, bill.CancelReason ?? (object)DBNull.Value, bill.Subtotal, bill.DiscountAmount,
-                                bill.PointsUsed, bill.PointsEarned, bill.PaymentMethod ?? (object)DBNull.Value,
-                                bill.CashReceived ?? (object)DBNull.Value, bill.MemberId ?? (object)DBNull.Value, bill.PromotionId ?? (object)DBNull.Value
-                            });
-                            bill.Id = Convert.ToInt32(cmd.ExecuteScalar());
-                        }
-                        foreach (var d in details)
-                        {
-                            d.BillId = bill.Id;
-                            using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
-                                "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES (@1,@2,@3,@4,@5,@6,@7)", conn, tx))
-                            {
-                                DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value, d.SugarLevel ?? (object)DBNull.Value, d.IceLevel ?? (object)DBNull.Value });
-                                cmd.ExecuteNonQuery();
+                                DBUtil.AddParameters(cmd, new List<object>
+                                {
+                                    bill.UserId, bill.CardId ?? (object)DBNull.Value, bill.Code, bill.CreatedAt, bill.Total,
+                                    bill.Status ?? "PENDING", bill.CancelReason ?? (object)DBNull.Value, bill.Subtotal, bill.DiscountAmount,
+                                    bill.PointsUsed, bill.PointsEarned, bill.PaymentMethod ?? (object)DBNull.Value,
+                                    bill.CashReceived ?? (object)DBNull.Value, bill.MemberId ?? (object)DBNull.Value, bill.PromotionId ?? (object)DBNull.Value
+                                });
+                                bill.Id = Convert.ToInt32(cmd.ExecuteScalar());
                             }
+                            foreach (var d in details)
+                            {
+                                d.BillId = bill.Id;
+                                using (var cmd = new SqlCommand(
+                                    "INSERT INTO bill_details (bill_id, drink_id, quantity, price, note, sugar_level, ice_level) VALUES (@1,@2,@3,@4,@5,@6,@7)", conn, tx))
+                                {
+                                    DBUtil.AddParameters(cmd, new List<object> { d.BillId, d.DrinkId, d.Quantity, d.Price, d.Note ?? (object)DBNull.Value, d.SugarLevel ?? (object)DBNull.Value, d.IceLevel ?? (object)DBNull.Value });
+                                    cmd.ExecuteNonQuery();
+                                }
+                            }
+                            if (bill.Status == "PAID") ApplyPointsPaid(conn, tx, bill);
+                            tx.Commit();
+                            return bill.Id;
                         }
-                        if (bill.Status == "PAID") ApplyPointsPaid(conn, tx, bill);
-                        tx.Commit();
-                        return bill.Id;
-                    }
-                    catch
-                    {
-                        tx.Rollback();
-                        return 0;
+                        catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+                        {
+                            try { tx.Rollback(); } catch { }
+                            errorCode = "DUPLICATE";
+                            if (attempt < 3) continue;
+                            return 0;
+                        }
+                        catch (InvalidOperationException ex)
+                        {
+                            try { tx.Rollback(); } catch { }
+                            errorCode = ex.Message; // POINTS / MEMBER
+                            return 0;
+                        }
+                        catch
+                        {
+                            try { tx.Rollback(); } catch { }
+                            errorCode = "DB_ERROR";
+                            return 0;
+                        }
                     }
                 }
+            }
+            return 0;
+        }
+
+        private static string NextCodeInTx(SqlConnection conn, SqlTransaction tx)
+        {
+            using (var cmd = new SqlCommand("SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(code, 3, 6) AS INT)), 0) FROM bills WITH (UPDLOCK, HOLDLOCK) WHERE code LIKE 'HD%'", conn, tx))
+            {
+                object? r = cmd.ExecuteScalar();
+                return "HD" + (Convert.ToInt32(r) + 1).ToString("D6");
             }
         }
 
