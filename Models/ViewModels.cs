@@ -90,6 +90,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public string? PaymentMethod { get; set; } // CASH / TRANSFER / CARD (khi PayNow)
         public int? CashReceived { get; set; } // tiền khách đưa (tiền mặt)
         public bool ConfirmReceived { get; set; } // xác nhận đã nhận tiền (TRANSFER/CARD)
+        public string? RequestId { get; set; } // chống gửi trùng từ client
     }
 
     // --- Quản lý nhân viên ---

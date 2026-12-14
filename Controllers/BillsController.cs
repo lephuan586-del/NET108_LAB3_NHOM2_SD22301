@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NET108_LAB3_NHOM2_SD22301.DAL;
@@ -10,6 +11,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
     public class BillsController : Controller
     {
         private const int PageSize = 10;
+        private static readonly ConcurrentDictionary<string, (DateTime At, int Id, string Code, int Total)> _recentRequests = new();
 
         // UC05: màn hình tạo phiếu bán hàng
         [HttpGet]
@@ -27,6 +29,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Create([FromBody] CreateBillRequest req)
         {
+            if (!string.IsNullOrWhiteSpace(req.RequestId))
+            {
+                // Dọn entry cũ hơn 5 phút
+                var cutoff = DateTime.UtcNow.AddMinutes(-5);
+                foreach (var k in _recentRequests.Keys)
+                    if (_recentRequests.TryGetValue(k, out var v) && v.At < cutoff)
+                        _recentRequests.TryRemove(k, out _);
+
+                string reqKey = $"{AuthUtil.UserId(User)}:{req.RequestId.Trim()}";
+                if (_recentRequests.TryGetValue(reqKey, out var cached))
+                    return Ok(new { ok = true, id = cached.Id, code = cached.Code, total = cached.Total, duplicate = true });
+            }
+
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
@@ -93,6 +108,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             };
             int id = BillDAL.CreateWithDetails(bill, details);
             if (id == 0) return BadRequest(new { ok = false, message = "Lưu phiếu thất bại (kiểm tra lại điểm hội viên)" });
+            if (!string.IsNullOrWhiteSpace(req.RequestId))
+            {
+                string reqKey = $"{AuthUtil.UserId(User)}:{req.RequestId.Trim()}";
+                _recentRequests[reqKey] = (DateTime.UtcNow, id, bill.Code ?? "", total);
+            }
             return Ok(new { ok = true, id, code = bill.Code, total });
         }
 
@@ -182,7 +202,13 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             else
             {
-                TempData["Error"] = result == "POINTS" ? "Điểm hội viên không đủ, không thể thanh toán" : "Thanh toán thất bại";
+                TempData["Error"] = result switch
+                {
+                    "POINTS" => "Điểm hội viên không đủ, không thể thanh toán",
+                    "STATUS" => "Hóa đơn đã được thanh toán hoặc đã bị hủy",
+                    "MEMBER" => "Hội viên không hợp lệ hoặc đã bị khóa",
+                    _ => "Thanh toán thất bại"
+                };
             }
             return RedirectToAction(nameof(Details), new { id });
         }
