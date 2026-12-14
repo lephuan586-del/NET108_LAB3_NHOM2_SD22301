@@ -32,10 +32,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                // Đã đăng nhập: về thẳng dashboard theo vai trò (tránh loop về form login)
-                if (string.IsNullOrEmpty(returnUrl) || returnUrl == "/")
-                    return DashboardRedirect(User.IsInRole("Manager"));
-                return LocalRedirect(returnUrl);
+                // Đã đăng nhập: chỉ redirect khi returnUrl là URL nội bộ hợp lệ
+                if (!string.IsNullOrEmpty(returnUrl) && returnUrl != "/" && Url.IsLocalUrl(returnUrl))
+                    return LocalRedirect(returnUrl);
+                return DashboardRedirect(User.IsInRole("Manager"));
             }
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }

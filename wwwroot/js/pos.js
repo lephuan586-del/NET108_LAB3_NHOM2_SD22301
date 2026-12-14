@@ -452,7 +452,6 @@
     async function openBillsDrawer(url, title) {
         $('drawerTitle').textContent = title;
         $('drawerBody').innerHTML = '<div class="ad-skeleton" style="height:60px"></div>';
-        new bootstrap.Offcanvas ? null : null;
         $('drawerOverlay').classList.add('show'); $('drawer').classList.add('show');
         try {
             const r = await fetch(url); const j = await r.json();
