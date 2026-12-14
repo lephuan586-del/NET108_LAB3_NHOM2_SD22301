@@ -326,7 +326,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 int byPct = (subtotal - discount) * rule.MaxRedeemPct / 100 / rule.PointValue;
                 maxPoints = Math.Max(0, Math.Min(member.Points, byPct));
             }
-            if (member != null && req.PointsUsed > 0)
+            if (req.PointsUsed < 0)
+            {
+                pointError = "Số điểm sử dụng không hợp lệ";
+            }
+            else if (member != null && req.PointsUsed > 0)
             {
                 if (rule == null) pointError = "Chưa cấu hình quy tắc điểm";
                 else if (req.PointsUsed < rule.MinRedeemPts) pointError = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm";
@@ -445,6 +449,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 }
                 var drink = DrinkDAL.GetById(item.DrinkId);
                 if (drink == null || !drink.Active) { error = "Có món không tồn tại hoặc đã ngừng bán"; return null; }
+                var cat = CategoryDAL.GetById(drink.CategoryId);
+                if (cat == null || !cat.Active) { error = "Có món thuộc danh mục đã ngừng kinh doanh"; return null; }
                 result.Add(new BillDetailDAL
                 {
                     DrinkId = item.DrinkId,

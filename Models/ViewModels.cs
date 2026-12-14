@@ -96,6 +96,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public int? CardId { get; set; }
         public bool PayNow { get; set; } // true = thanh toán luôn (PAID), false = lưu PENDING
         public int? MemberId { get; set; } // hội viên gắn vào phiếu
+        [Range(0, int.MaxValue, ErrorMessage = "Số điểm sử dụng không hợp lệ")]
         public int PointsUsed { get; set; } // số điểm dùng (0 = không dùng)
         public string? PaymentMethod { get; set; } // CASH / TRANSFER / CARD (khi PayNow)
         public int? CashReceived { get; set; } // tiền khách đưa (tiền mặt)
