@@ -62,22 +62,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             int? promoId = promoResult?.Promo.Id;
 
             // Điểm dùng (chỉ hội viên active)
-            var rule = PointRuleDAL.GetCurrent();
-            int pointsUsed = 0;
-            if (member != null && req.PointsUsed > 0)
-            {
-                if (rule == null) return BadRequest(new { ok = false, message = "Chưa cấu hình quy tắc điểm" });
-                if (req.PointsUsed < rule.MinRedeemPts)
-                    return BadRequest(new { ok = false, message = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm" });
-                if (req.PointsUsed > member.Points)
-                    return BadRequest(new { ok = false, message = "Số điểm vượt quá điểm hiện có" });
-                int maxByPct = (subtotal - discount) * rule.MaxRedeemPct / 100;
-                if (req.PointsUsed * rule.PointValue > maxByPct)
-                    return BadRequest(new { ok = false, message = $"Điểm dùng vượt quá {rule.MaxRedeemPct}% giá trị đơn" });
-                pointsUsed = req.PointsUsed;
-            }
+            if (!ValidateAndComputePoints(member, req.PointsUsed, subtotal - discount, out int pointsUsed, out int pointValue, out string? ptErr))
+                return BadRequest(new { ok = false, message = ptErr });
 
-            int pointValue = rule?.PointValue ?? 0;
             int total = subtotal - discount - pointsUsed * pointValue;
             if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
 
@@ -135,7 +122,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return View();
         }
 
-        // UC06: lưu phiếu đã sửa (tính lại subtotal + khuyến mãi, reset điểm)
+        // UC06: lưu phiếu đã sửa (tính lại toàn bộ subtotal, khuyến mãi, điểm, tổng tiền)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Edit(int id, [FromBody] CreateBillRequest req)
@@ -147,24 +134,80 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
+            MemberDAL? member = null;
+            if (req.MemberId.HasValue)
+            {
+                member = MemberDAL.GetById(req.MemberId.Value);
+                if (member == null || !member.Active)
+                    return BadRequest(new { ok = false, message = "Hội viên không tồn tại hoặc đã bị khóa" });
+            }
+
             int subtotal = details.Sum(d => d.Quantity * d.Price);
             var promoResult = PromotionDAL.GetBestForOrder(subtotal);
             int discount = promoResult?.Discount ?? 0;
-            int total = subtotal - discount;
-            if (total < 0) total = 0;
+
+            if (!ValidateAndComputePoints(member, req.PointsUsed, subtotal - discount, out int pointsUsed, out int pointValue, out string? ptErr))
+                return BadRequest(new { ok = false, message = ptErr });
+
+            int total = subtotal - discount - pointsUsed * pointValue;
+            if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
 
             bill.CardId = req.CardId;
-            bill.MemberId = req.MemberId ?? bill.MemberId;
+            bill.MemberId = member?.Id;
             bill.PromotionId = promoResult?.Promo.Id;
             bill.Total = total;
             bill.Subtotal = subtotal;
             bill.DiscountAmount = discount;
-            bill.PointsUsed = 0;
+            bill.PointsUsed = pointsUsed;
             bill.PointsEarned = 0;
             bill.Status = "PENDING";
             if (!BillDAL.UpdateWithDetails(bill, details))
-                return BadRequest(new { ok = false, message = "Cập nhật phiếu thất bại" });
+                return BadRequest(new { ok = false, message = "Cập nhật phiếu thất bại (phiếu có thể đã thay đổi trạng thái)" });
             return Ok(new { ok = true, id, total });
+        }
+
+        private static bool ValidateAndComputePoints(MemberDAL? member, int requestedPoints, int afterDiscount,
+            out int pointsUsed, out int pointValue, out string? error)
+        {
+            pointsUsed = 0;
+            error = null;
+            var rule = PointRuleDAL.GetCurrent();
+            pointValue = rule?.PointValue ?? 0;
+            if (requestedPoints < 0)
+            {
+                error = "Số điểm sử dụng không hợp lệ";
+                return false;
+            }
+            if (requestedPoints == 0) return true;
+            if (member == null)
+            {
+                error = "Vui lòng chọn hội viên để sử dụng điểm";
+                return false;
+            }
+            if (rule == null)
+            {
+                error = "Chưa cấu hình quy tắc điểm";
+                return false;
+            }
+            if (requestedPoints < rule.MinRedeemPts)
+            {
+                error = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm";
+                return false;
+            }
+            if (requestedPoints > member.Points)
+            {
+                error = "Số điểm vượt quá điểm hiện có";
+                return false;
+            }
+            long maxByPct = (long)afterDiscount * rule.MaxRedeemPct / 100;
+            long ptsVal = (long)requestedPoints * rule.PointValue;
+            if (ptsVal > maxByPct || ptsVal > afterDiscount)
+            {
+                error = $"Điểm dùng vượt quá {rule.MaxRedeemPct}% giá trị đơn";
+                return false;
+            }
+            pointsUsed = requestedPoints;
+            return true;
         }
 
         // UC24: thanh toán phiếu PENDING (modal chọn phương thức)

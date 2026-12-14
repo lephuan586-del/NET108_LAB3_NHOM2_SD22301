@@ -271,11 +271,27 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 {
                     try
                     {
-                        using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
-                            "UPDATE bills SET card_id=@1, total=@2, status=@3 WHERE id=@4", conn, tx))
+                        using (var cmdChk = new SqlCommand("SELECT status FROM bills WITH (UPDLOCK, HOLDLOCK) WHERE id=@1", conn, tx))
                         {
-                            DBUtil.AddParameters(cmd, new List<object> { bill.CardId ?? (object)DBNull.Value, bill.Total, bill.Status, bill.Id });
-                            cmd.ExecuteNonQuery();
+                            cmdChk.Parameters.AddWithValue("@1", bill.Id);
+                            var st = cmdChk.ExecuteScalar()?.ToString();
+                            if (st != "PENDING") { tx.Rollback(); return false; }
+                        }
+                        using (var cmd = new Microsoft.Data.SqlClient.SqlCommand(
+                            "UPDATE bills SET card_id=@1, member_id=@2, promotion_id=@3, subtotal=@4, discount_amount=@5, points_used=@6, points_earned=0, total=@7, status='PENDING' WHERE id=@8 AND status='PENDING'", conn, tx))
+                        {
+                            DBUtil.AddParameters(cmd, new List<object>
+                            {
+                                bill.CardId ?? (object)DBNull.Value,
+                                bill.MemberId ?? (object)DBNull.Value,
+                                bill.PromotionId ?? (object)DBNull.Value,
+                                bill.Subtotal,
+                                bill.DiscountAmount,
+                                bill.PointsUsed,
+                                bill.Total,
+                                bill.Id
+                            });
+                            if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); return false; }
                         }
                         using (var cmd = new Microsoft.Data.SqlClient.SqlCommand("DELETE FROM bill_details WHERE bill_id=@1", conn, tx))
                         {
