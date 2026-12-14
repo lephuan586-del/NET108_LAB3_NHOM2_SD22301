@@ -396,9 +396,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             var bills = BillDAL.Search(from, to, AuthUtil.UserId(User), null, null, status, code);
             int total = bills.Count;
-            var paged = bills.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+            var pg = PaginationUtil.Normalize(page, PageSize, total);
+            var paged = bills.Skip(pg.Offset).Take(pg.PageSize).ToList();
             ViewBag.From = from; ViewBag.To = to; ViewBag.Code = code; ViewBag.Status = status;
-            ViewBag.Page = page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize); ViewBag.Total = total;
+            ViewBag.Page = pg.Page; ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize); ViewBag.Total = total;
             return View(paged);
         }
 

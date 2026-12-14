@@ -14,8 +14,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         public IActionResult Index(string? keyword, int page = 1)
         {
             var (items, total) = CategoryDAL.Search(keyword, page, PageSize);
+            var pg = Utils.PaginationUtil.Normalize(page, PageSize, total);
             ViewBag.Keyword = keyword;
-            ViewBag.Page = page;
+            ViewBag.Page = pg.Page;
             ViewBag.TotalPages = (int)Math.Ceiling(total / (double)PageSize);
             return View(items);
         }

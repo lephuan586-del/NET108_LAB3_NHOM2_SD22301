@@ -72,4 +72,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Utils
         /// </summary>
         public static string HashPassword(string password) => BCrypt.Net.BCrypt.HashPassword(password);
     }
+
+    public static class PaginationUtil
+    {
+        public static (int Page, int PageSize, int TotalPages, int Offset) Normalize(int page, int pageSize, int total)
+        {
+            if (pageSize < 1) pageSize = 10;
+            if (pageSize > 100) pageSize = 100;
+            int totalPages = total <= 0 ? 1 : (int)Math.Ceiling(total / (double)pageSize);
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
+            long offsetLong = (long)(page - 1) * pageSize;
+            int offset = offsetLong > int.MaxValue ? int.MaxValue : (int)offsetLong;
+            return (page, pageSize, totalPages, offset);
+        }
+    }
 }

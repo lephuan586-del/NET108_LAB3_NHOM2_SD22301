@@ -111,9 +111,10 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             object? totalObj = DBUtil.executeScalar(
                 "SELECT COUNT(*) FROM categories WHERE (@1 IS NULL OR name LIKE '%' + @1 + '%')", ps);
             int total = Convert.ToInt32(totalObj);
+            var pg = Utils.PaginationUtil.Normalize(page, pageSize, total);
             string sql = "SELECT id, name, description, active FROM categories WHERE (@1 IS NULL OR name LIKE '%' + @1 + '%') ORDER BY id OFFSET @2 ROWS FETCH NEXT @3 ROWS ONLY";
-            ps.Add((page - 1) * pageSize);
-            ps.Add(pageSize);
+            ps.Add(pg.Offset);
+            ps.Add(pg.PageSize);
             DataTable dt = DBUtil.queryDataTable(sql, ps);
             List<CategoryDAL> list = new List<CategoryDAL>();
             foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
