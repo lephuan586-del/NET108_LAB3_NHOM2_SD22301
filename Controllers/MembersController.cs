@@ -76,7 +76,6 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             var m = new MemberDAL
             {
-                Code = MemberDAL.NextCode(),
                 FullName = model.FullName.Trim(),
                 Phone = model.Phone.Trim(),
                 Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim(),
@@ -87,7 +86,17 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ConsentAt = DateTime.Now,
                 Active = true
             };
-            m.Insert();
+            int newId = MemberDAL.InsertWithGeneratedCode(m, out string? insErr);
+            if (newId == 0)
+            {
+                if (insErr == "PHONE")
+                    ModelState.AddModelError("Phone", "Số điện thoại đã được đăng ký");
+                else if (insErr == "DUP")
+                    ModelState.AddModelError("", "Hệ thống đang bận, vui lòng thử lại");
+                else
+                    ModelState.AddModelError("", "Đăng ký thất bại, vui lòng thử lại");
+                return View(model);
+            }
             TempData["Msg"] = $"Đăng ký thành công, mã hội viên: {m.Code}";
             return RedirectToAction(nameof(Lookup), new { key = m.Phone });
         }
@@ -138,9 +147,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return RedirectToAction(nameof(Lookup), new { key = m.Phone });
         }
 
-        // UC17: lịch sử hóa đơn + biến động điểm
+        // UC17: lịch sử hóa đơn + biến động điểm (chỉ Quản lý — nhân viên không xem lịch sử hóa đơn hội viên)
         [HttpGet]
-        [Authorize]
+        [Authorize(Policy = "ManagerOnly")]
         public IActionResult History(int id, DateTime? from, DateTime? to)
         {
             var m = MemberDAL.GetById(id);
@@ -160,9 +169,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return View();
         }
 
-        // UC17: xem chi tiết hóa đơn chỉ đọc (nhân viên cũng xem được)
+        // UC17: xem chi tiết hóa đơn chỉ đọc (chỉ Quản lý)
         [HttpGet]
-        [Authorize]
+        [Authorize(Policy = "ManagerOnly")]
         public IActionResult BillDetails(int billId)
         {
             var bill = BillDAL.GetById(billId);

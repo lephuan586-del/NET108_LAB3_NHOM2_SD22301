@@ -187,7 +187,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             {
                 var p = MapRow(row);
                 int d = p.DiscountType == "PERCENT"
-                    ? subtotal * p.DiscountValue / 100
+                    ? (int)((long)subtotal * p.DiscountValue / 100)
                     : p.DiscountValue;
                 if (p.DiscountType == "PERCENT" && p.MaxDiscount.HasValue && d > p.MaxDiscount.Value) d = p.MaxDiscount.Value;
                 if (d > best.Item2) best = (p, d);

@@ -23,7 +23,10 @@
                 <tr><th>Ngày tham gia</th><td>@m.JoinedAt.ToString("dd/MM/yyyy")</td></tr>
                 <tr><th>Trạng thái</th><td>@(m.Active ? "Hoạt động" : "Đã khóa")</td></tr>
             </table>
-            <a href="/Members/History/@m.Id" class="btn btn-info">Lịch sử</a>
+            @if (User.IsInRole("Manager"))
+            {
+                <a href="/Members/History/@m.Id" class="btn btn-info">Lịch sử</a>
+            }
             <a href="/Members/Edit/@m.Id" class="btn btn-warning">Sửa</a>
         </div>
     </div>

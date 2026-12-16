@@ -137,11 +137,12 @@
 </div>
 
 @* Toast TempData *@
-@if (TempData["Msg"] != null || TempData["Error"] != null)
+@if (TempData["Msg"] != null || TempData["Error"] != null || TempData["Info"] != null)
 {
     <div class="ad-toast-wrap">
         @if (TempData["Msg"] != null) { <div class="ad-toast"><i class="bi bi-check-circle-fill t-ico"></i><span class="t-msg">@TempData["Msg"]</span></div> }
         @if (TempData["Error"] != null) { <div class="ad-toast error"><i class="bi bi-exclamation-circle-fill t-ico"></i><span class="t-msg">@TempData["Error"]</span></div> }
+        @if (TempData["Info"] != null) { <div class="ad-toast"><i class="bi bi-info-circle t-ico"></i><span class="t-msg">@TempData["Info"]</span></div> }
     </div>
 }
 

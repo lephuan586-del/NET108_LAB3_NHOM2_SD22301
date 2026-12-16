@@ -126,8 +126,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
+        public IActionResult Error(int? code = null)
         {
+            int status = code is >= 400 and < 600 ? code.Value : 500;
+            Response.StatusCode = status;
+            ViewBag.Code = status;
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
     }

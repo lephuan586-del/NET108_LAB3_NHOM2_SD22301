@@ -10,6 +10,7 @@
         <form method="post" action="/PointRules/Update">
             @Html.AntiForgeryToken()
             <input type="hidden" name="Id" value="@Model.Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
             <div class="mb-3">
                 <label class="form-label">Chi bao nhiêu đồng được 1 điểm</label>
                 <input name="SpendPerPoint" type="number" class="form-control" value="@Model.SpendPerPoint" required />
@@ -31,3 +32,5 @@
         </form>
     </div>
 </div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

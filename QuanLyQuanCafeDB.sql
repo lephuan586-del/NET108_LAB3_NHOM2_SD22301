@@ -223,6 +223,22 @@ CREATE TABLE work_schedules (
 );
 GO
 
+-- 13. Lịch sử điều chỉnh phương thức thanh toán hóa đơn (UC12)
+IF OBJECT_ID(N'dbo.bill_adjustments', N'U') IS NULL
+BEGIN
+    CREATE TABLE bill_adjustments (
+        id                   INT PRIMARY KEY IDENTITY,
+        bill_id              INT NOT NULL FOREIGN KEY REFERENCES bills(id),
+        old_payment_method   VARCHAR(10) NULL,
+        new_payment_method   VARCHAR(10) NOT NULL,
+        reason               NVARCHAR(250) NOT NULL,
+        adjusted_by          INT NULL FOREIGN KEY REFERENCES users(id),
+        adjusted_at          DATETIME NOT NULL DEFAULT GETDATE()
+    );
+    CREATE INDEX IX_bill_adjustments_bill_id ON bill_adjustments(bill_id);
+END
+GO
+
 /* =====================================================================
    PHẦN 2: THÊM DỮ LIỆU MẪU
    (Chạy trên CSDL vừa tạo mới nên id tự tăng bắt đầu từ 1)

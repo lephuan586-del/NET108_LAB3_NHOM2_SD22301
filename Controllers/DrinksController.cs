@@ -164,7 +164,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             if (model.Image != null && model.Image.Length > 0)
             {
                 var img = FileUtil.SaveImage(model.Image, "drinks", _env);
-                if (img == null) { error = "Ảnh không hợp lệ (chỉ jpg/png/webp, tối đa 2MB)"; return null; }
+                if (img == null) { error = "Ảnh không hợp lệ, chỉ nhận JPG/PNG/WEBP tối đa 2MB"; return null; }
                 return img;
             }
             if (!string.IsNullOrWhiteSpace(model.ImageUrl))

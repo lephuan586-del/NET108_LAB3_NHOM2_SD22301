@@ -8,6 +8,7 @@
 <form method="post" enctype="multipart/form-data" action="@(isEdit ? $"/Drinks/Edit/{Model.Id}" : "/Drinks/Create")">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
     @if (!string.IsNullOrEmpty(Model.CurrentImage))
     {
         <input type="hidden" asp-for="CurrentImage" />

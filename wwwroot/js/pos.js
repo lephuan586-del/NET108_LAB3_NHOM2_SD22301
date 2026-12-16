@@ -82,7 +82,8 @@
                 payNow: false
             };
             const r = await fetch('/Bills/Preview', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN },
                 body: JSON.stringify(body)
             });
             const j = await r.json();
