@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 DBUtil.connString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache();
 
 // Đăng ký các lớp DAL
 builder.Services.AddTransient<UserDAL>();
@@ -41,6 +42,9 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+
+// Trang lỗi thân thiện cho mọi status 400-599 (404, 403...): re-execute về /Home/Error?code={0}
+app.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}");
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();

@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using NET108_LAB3_NHOM2_SD22301.Utils;
 
 namespace NET108_LAB3_NHOM2_SD22301.DAL
@@ -186,6 +187,72 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         {
             object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM members WHERE phone = @1 AND id <> @2", new List<object> { phone, excludeId });
             return Convert.ToInt32(r) > 0;
+        }
+
+        /// <summary>
+        /// Sinh mã HV + INSERT trong cùng 1 transaction (UPDLOCK/HOLDLOCK chống race),
+        /// retry tối đa 3 lần khi trùng mã. Trả về Id mới (0 = lỗi), errorCode:
+        /// "PHONE" = trùng SĐT, "DUP" = hết lượt retry, "DB" = lỗi khác.
+        /// </summary>
+        public static int InsertWithGeneratedCode(MemberDAL m, out string? errorCode)
+        {
+            errorCode = null;
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                using (var conn = new SqlConnection(DBUtil.connString))
+                {
+                    conn.Open();
+                    using (var tx = conn.BeginTransaction())
+                    {
+                        try
+                        {
+                            m.Code = NextCodeInTx(conn, tx);
+                            using (var cmd = new SqlCommand(
+                                "INSERT INTO members (code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active) VALUES (@1,@2,@3,@4,@5,@6,@7,@8,@9,@10); SELECT SCOPE_IDENTITY();", conn, tx))
+                            {
+                                DBUtil.AddParameters(cmd, new List<object>
+                                {
+                                    m.Code, m.FullName ?? (object)DBNull.Value, m.Phone ?? (object)DBNull.Value,
+                                    m.Email ?? (object)DBNull.Value, m.Birthday ?? (object)DBNull.Value,
+                                    m.Points, m.TotalSpent, m.JoinedAt, m.ConsentAt, m.Active
+                                });
+                                object? r = cmd.ExecuteScalar();
+                                m.Id = r != null ? Convert.ToInt32(r) : 0;
+                            }
+                            tx.Commit();
+                            return m.Id;
+                        }
+                        catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+                        {
+                            try { tx.Rollback(); } catch { }
+                            // Phân biệt trùng SĐT (báo lỗi) vs trùng mã (retry)
+                            if (!string.IsNullOrEmpty(m.Phone) && ExistsPhone(m.Phone))
+                            {
+                                errorCode = "PHONE";
+                                return 0;
+                            }
+                            if (attempt >= 3) { errorCode = "DUP"; return 0; }
+                        }
+                        catch
+                        {
+                            try { tx.Rollback(); } catch { }
+                            errorCode = "DB";
+                            return 0;
+                        }
+                    }
+                }
+            }
+            errorCode = "DUP";
+            return 0;
+        }
+
+        private static string NextCodeInTx(SqlConnection conn, SqlTransaction tx)
+        {
+            using (var cmd = new SqlCommand("SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(code, 3, 6) AS INT)), 0) FROM members WITH (UPDLOCK, HOLDLOCK) WHERE code LIKE 'HV%'", conn, tx))
+            {
+                object? r = cmd.ExecuteScalar();
+                return "HV" + (Convert.ToInt32(r) + 1).ToString("D06");
+            }
         }
 
         /// <summary>

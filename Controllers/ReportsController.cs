@@ -102,6 +102,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             sb.AppendLine($"Doanh thu khach vang lai,{d.WalkInRevenue}");
             sb.AppendLine($"Tong diem da cap,{d.PointsEarned}");
             sb.AppendLine($"Tong diem da dung,{d.PointsUsed}");
+            sb.AppendLine($"Tong diem da thu hoi/dao nguoc,{d.PointsReversed}");
             sb.AppendLine();
             sb.AppendLine("Top hoi vien chi tieu nhieu");
             foreach (var t in d.TopMembers) sb.AppendLine($"{t.Name},{t.Code},{t.Spent}");
@@ -112,20 +113,30 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             return File(bytes, "text/csv", $"baocao_hv_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
         }
 
-        private (int NewMembers, int MemberRevenue, int WalkInRevenue, int PointsEarned, int PointsUsed, List<(string Name, string Code, int Spent)> TopMembers)? GetMemberReport(DateTime? from, DateTime? to)
+        private (int NewMembers, int MemberRevenue, int WalkInRevenue, int PointsEarned, int PointsUsed, int PointsReversed, List<(string Name, string Code, int Spent)> TopMembers)? GetMemberReport(DateTime? from, DateTime? to)
         {
             List<object> ps = new List<object> { (object?)from ?? DBNull.Value, (object?)to ?? DBNull.Value };
             string dw = "(@1 IS NULL OR b.created_at >= @1) AND (@2 IS NULL OR b.created_at < DATEADD(day,1,@2)) AND b.status='PAID'";
+            string dtw = "(@1 IS NULL OR pt.created_at >= @1) AND (@2 IS NULL OR pt.created_at < DATEADD(day,1,@2))";
 
             var dt1 = DBUtil.queryDataTable($@"SELECT
                 (SELECT COUNT(*) FROM members m WHERE (@1 IS NULL OR m.joined_at >= @1) AND (@2 IS NULL OR m.joined_at < DATEADD(day,1,@2))) AS new_members,
                 ISNULL(SUM(CASE WHEN b.member_id IS NOT NULL THEN b.total ELSE 0 END),0) AS member_rev,
-                ISNULL(SUM(CASE WHEN b.member_id IS NULL THEN b.total ELSE 0 END),0) AS walkin_rev,
-                ISNULL(SUM(b.points_earned),0) AS pts_earned, ISNULL(SUM(b.points_used),0) AS pts_used
+                ISNULL(SUM(CASE WHEN b.member_id IS NULL THEN b.total ELSE 0 END),0) AS walkin_rev
                 FROM bills b WHERE {dw}", ps);
             var r = dt1.Rows[0];
             int newM = Convert.ToInt32(r["new_members"]), mRev = Convert.ToInt32(r["member_rev"]),
-                wRev = Convert.ToInt32(r["walkin_rev"]), pE = Convert.ToInt32(r["pts_earned"]), pU = Convert.ToInt32(r["pts_used"]);
+                wRev = Convert.ToInt32(r["walkin_rev"]);
+
+            // Điểm lấy từ point_transactions: EARN + ADJUST dương = đã cấp;
+            // REDEEM = đã dùng; REVERSE + ADJUST âm = đã thu hồi/đảo ngược (tách riêng để đối chiếu)
+            var dtPts = DBUtil.queryDataTable($@"SELECT
+                ISNULL(SUM(CASE WHEN pt.type='EARN' OR (pt.type='ADJUST' AND pt.points>0) THEN pt.points ELSE 0 END),0) AS pts_issued,
+                ISNULL(SUM(CASE WHEN pt.type='REDEEM' THEN -pt.points ELSE 0 END),0) AS pts_used,
+                ISNULL(SUM(CASE WHEN pt.type='REVERSE' OR (pt.type='ADJUST' AND pt.points<0) THEN -pt.points ELSE 0 END),0) AS pts_reversed
+                FROM point_transactions pt WHERE {dtw}", ps);
+            var pr = dtPts.Rows[0];
+            int pE = Convert.ToInt32(pr["pts_issued"]), pU = Convert.ToInt32(pr["pts_used"]), pR = Convert.ToInt32(pr["pts_reversed"]);
             bool anyData = DBUtil.queryDataTable($"SELECT COUNT(*) AS c FROM bills b WHERE {dw}", ps).Rows[0]["c"] is int c && c > 0;
             if (!anyData && newM == 0) return null;
 
@@ -134,7 +145,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 WHERE {dw} AND b.member_id IS NOT NULL GROUP BY m.full_name, m.code ORDER BY spent DESC", ps);
             var top = dt2.Rows.Cast<System.Data.DataRow>().Select(x =>
                 (x["full_name"].ToString() ?? "", x["code"].ToString() ?? "", Convert.ToInt32(x["spent"]))).ToList();
-            return (newM, mRev, wRev, pE, pU, top);
+            return (newM, mRev, wRev, pE, pU, pR, top);
         }
 
         private (int Revenue, int BillCount, int Cancelled, int AvgPerBill, int GrossItemRevenue, int OtherDrinksQty, int OtherDrinksRevenue, int DiscountAndPoints, List<(DateTime Day, int Revenue)> Daily, List<(string Name, int Qty, int Revenue)> TopDrinks, List<(string Name, int Revenue)> ByStaff)? GetReportData(DateTime? from, DateTime? to)

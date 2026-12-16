@@ -92,6 +92,20 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
             var u = UserDAL.GetById(model.Id);
             if (u == null) return NotFound();
+
+            // Không cho tự khóa / tự hạ quyền chính mình
+            if (model.Id == AuthUtil.UserId(User) && (!model.Role || !model.Active))
+            {
+                ModelState.AddModelError("", "Không thể tự khóa hoặc tự hạ quyền tài khoản của mình");
+                return View("Form", model);
+            }
+            // Không cho hạ quyền/khóa Quản lý cuối cùng còn hoạt động
+            if (u.Role && u.Active && (!model.Role || !model.Active) && UserDAL.CountActiveManagers(model.Id) == 0)
+            {
+                ModelState.AddModelError("", "Không thể khóa hoặc hạ quyền Quản lý cuối cùng còn hoạt động");
+                return View("Form", model);
+            }
+
             u.FullName = model.FullName;
             u.Phone = model.Phone;
             u.Email = model.Email;
@@ -122,6 +136,12 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             var u = UserDAL.GetById(id);
             if (u == null) return NotFound();
+            // Không cho khóa Quản lý cuối cùng còn hoạt động
+            if (u.Role && u.Active && UserDAL.CountActiveManagers(id) == 0)
+            {
+                TempData["Error"] = "Không thể khóa Quản lý cuối cùng còn hoạt động";
+                return RedirectToAction(nameof(Index));
+            }
             u.ToggleActive();
             TempData["Msg"] = u.Active ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản";
             return RedirectToAction(nameof(Index));

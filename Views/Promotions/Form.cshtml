@@ -7,6 +7,7 @@
 <form method="post" action="@(isEdit ? $"/Promotions/Edit/{Model.Id}" : "/Promotions/Create")">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
     <div class="row">
         <div class="col-md-6 mb-3">
             <label asp-for="Code" class="form-label"></label>

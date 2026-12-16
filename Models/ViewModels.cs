@@ -224,9 +224,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public string? Email { get; set; }
 
         [DataType(DataType.Date)]
+        [Display(Name = "Ngày sinh")]
         public DateTime? Birthday { get; set; }
 
-        [Range(typeof(bool), "true", "true", ErrorMessage = "Khách phải đồng ý lưu thông tin")]
+        [MustBeTrue(ErrorMessage = "Khách phải đồng ý lưu thông tin")]
         public bool Consent { get; set; }
     }
 
@@ -251,6 +252,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public string? Email { get; set; }
 
         [DataType(DataType.Date)]
+        [Display(Name = "Ngày sinh")]
         public DateTime? Birthday { get; set; }
     }
 

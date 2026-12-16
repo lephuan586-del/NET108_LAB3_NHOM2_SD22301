@@ -82,6 +82,7 @@
 <main class="stf-content @(posMode ? "pos-mode" : "")">
     @if (TempData["Msg"] != null) { <div class="stf-toast-wrap"><div class="stf-toast"><i class="bi bi-check-circle-fill text-success"></i><span>@TempData["Msg"]</span></div></div> }
     @if (TempData["Error"] != null) { <div class="stf-toast-wrap"><div class="stf-toast error"><i class="bi bi-exclamation-circle-fill text-danger"></i><span>@TempData["Error"]</span></div></div> }
+    @if (TempData["Info"] != null) { <div class="stf-toast-wrap"><div class="stf-toast"><i class="bi bi-info-circle text-primary"></i><span>@TempData["Info"]</span></div></div> }
     @RenderBody()
 </main>
 

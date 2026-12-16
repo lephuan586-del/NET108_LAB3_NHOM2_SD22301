@@ -33,8 +33,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         // UC05: lưu phiếu (PENDING) hoặc thanh toán luôn (PAID)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create([FromBody] CreateBillRequest req)
+        public IActionResult Create([FromBody] CreateBillRequest? req)
         {
+            if (req == null) return BadRequest(new { ok = false, message = "Dữ liệu JSON không hợp lệ" });
+            if (!ModelState.IsValid) return BadRequest(new { ok = false, message = "Dữ liệu gửi lên không hợp lệ" });
             if (!string.IsNullOrWhiteSpace(req.RequestId))
             {
                 // Dọn entry cũ hơn 5 phút
@@ -143,8 +145,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         // UC06: lưu phiếu đã sửa (tính lại toàn bộ subtotal, khuyến mãi, điểm, tổng tiền)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Edit(int id, [FromBody] CreateBillRequest req)
+        public IActionResult Edit(int id, [FromBody] CreateBillRequest? req)
         {
+            if (req == null) return BadRequest(new { ok = false, message = "Dữ liệu JSON không hợp lệ" });
+            if (!ModelState.IsValid) return BadRequest(new { ok = false, message = "Dữ liệu gửi lên không hợp lệ" });
             var bill = BillDAL.GetById(id);
             if (bill == null || bill.UserId != AuthUtil.UserId(User) || bill.Status != "PENDING")
                 return BadRequest(new { ok = false, message = "Phiếu không còn ở trạng thái chờ" });
@@ -298,8 +302,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
         // Xem trước tổng tiền cho màn hình POS (không lưu)
         [HttpPost]
-        public IActionResult Preview([FromBody] CreateBillRequest req)
+        [ValidateAntiForgeryToken]
+        public IActionResult Preview([FromBody] CreateBillRequest? req)
         {
+            if (req == null) return BadRequest(new { ok = false, message = "Dữ liệu JSON không hợp lệ" });
+            if (!ModelState.IsValid) return BadRequest(new { ok = false, message = "Dữ liệu gửi lên không hợp lệ" });
             var details = BuildDetails(req.Items, out string error);
             if (details == null) return BadRequest(new { ok = false, message = error });
 
@@ -323,7 +330,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             int maxPoints = 0;
             if (member != null && rule != null && rule.PointValue > 0)
             {
-                int byPct = (subtotal - discount) * rule.MaxRedeemPct / 100 / rule.PointValue;
+                int byPct = (int)((long)(subtotal - discount) * rule.MaxRedeemPct / 100 / rule.PointValue);
                 maxPoints = Math.Max(0, Math.Min(member.Points, byPct));
             }
             if (req.PointsUsed < 0)
@@ -335,7 +342,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 if (rule == null) pointError = "Chưa cấu hình quy tắc điểm";
                 else if (req.PointsUsed < rule.MinRedeemPts) pointError = $"Điểm dùng tối thiểu {rule.MinRedeemPts} điểm";
                 else if (req.PointsUsed > member.Points) pointError = "Số điểm vượt quá điểm hiện có";
-                else if (req.PointsUsed * rule.PointValue > (subtotal - discount) * rule.MaxRedeemPct / 100)
+                else if ((long)req.PointsUsed * rule.PointValue > (long)(subtotal - discount) * rule.MaxRedeemPct / 100)
                     pointError = $"Điểm dùng vượt quá {rule.MaxRedeemPct}% giá trị đơn";
                 else pointsUsed = req.PointsUsed;
             }

@@ -12,16 +12,50 @@ namespace NET108_LAB3_NHOM2_SD22301.Utils
         private const long MaxSize = 2 * 1024 * 1024; // 2MB
 
         /// <summary>
-        /// Lưu ảnh upload vào wwwroot/images/<folder>, trả về đường dẫn tương đối (vd: images/drinks/xxx.png)
+        /// Kiểm tra magic bytes khớp với định dạng khai báo qua đuôi file.
+        /// Trả về true nếu hợp lệ.
+        /// </summary>
+        private static bool IsValidImageContent(IFormFile file, string ext)
+        {
+            try
+            {
+                using var stream = file.OpenReadStream();
+                Span<byte> header = stackalloc byte[12];
+                int read = 0;
+                while (read < header.Length)
+                {
+                    int n = stream.Read(header[read..]);
+                    if (n <= 0) break;
+                    read += n;
+                }
+                if (read < 4) return false;
+                var h = header[..read];
+                return ext switch
+                {
+                    ".png" => h.Length >= 8 && h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47,
+                    ".jpg" or ".jpeg" => h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF,
+                    ".webp" => h.Length >= 12 && h[0] == 0x52 && h[1] == 0x49 && h[2] == 0x46 && h[3] == 0x46
+                               && h[8] == 0x57 && h[9] == 0x45 && h[10] == 0x42 && h[11] == 0x50, // "RIFF....WEBP"
+                    _ => false
+                };
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Lưu ảnh upload vào wwwroot/images/<folder>, trả về đường dẫn tương đối (vd: images/drinks/xxx.png).
+        /// Trả về null nếu file không hợp lệ (đuôi không whitelist, quá 2MB, hoặc nội dung không phải ảnh thật).
         /// </summary>
         public static string? SaveImage(IFormFile? file, string folder, IWebHostEnvironment env)
         {
             if (file == null || file.Length == 0) return null;
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (!AllowedExt.Contains(ext) || file.Length > MaxSize) return null;
+            if (!IsValidImageContent(file, ext)) return null;
 
             string dir = Path.Combine(env.WebRootPath, "images", folder);
             Directory.CreateDirectory(dir);
+            // Luôn tạo tên file mới bằng GUID, không dùng tên người dùng gửi
             string name = Guid.NewGuid().ToString("N") + ext;
             string fullPath = Path.Combine(dir, name);
             using (var stream = new FileStream(fullPath, FileMode.Create))

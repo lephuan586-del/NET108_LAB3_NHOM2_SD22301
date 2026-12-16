@@ -37,9 +37,10 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Error"] = "Chỉ phân công cho nhân viên đang hoạt động";
                 return RedirectToAction(nameof(Index), new { date = model.WorkDate });
             }
-            if (ShiftDAL.GetById(model.ShiftId) == null)
+            var shift = ShiftDAL.GetById(model.ShiftId);
+            if (shift == null || !shift.Active)
             {
-                TempData["Error"] = "Ca làm việc không tồn tại";
+                TempData["Error"] = "Ca làm việc không tồn tại hoặc đã ngừng";
                 return RedirectToAction(nameof(Index), new { date = model.WorkDate });
             }
             if (WorkScheduleDAL.Exists(model.WorkDate.Date, model.ShiftId, model.UserId))

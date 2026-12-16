@@ -39,7 +39,15 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ViewBag.MemberName = MemberDAL.GetById(bill.MemberId.Value)?.FullName;
             if (bill.PromotionId.HasValue)
                 ViewBag.PromoName = PromotionDAL.GetById(bill.PromotionId.Value)?.Name;
-            ViewBag.Adjustments = BillDAL.GetAdjustments(id);
+            try
+            {
+                ViewBag.Adjustments = BillDAL.GetAdjustments(id);
+            }
+            catch (Exception)
+            {
+                ViewBag.Adjustments = new List<BillDAL.BillAdjustmentInfo>();
+                TempData["Error"] = "Không tải được lịch sử điều chỉnh thanh toán";
+            }
             return View(bill);
         }
 

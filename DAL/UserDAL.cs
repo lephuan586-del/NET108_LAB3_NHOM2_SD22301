@@ -159,6 +159,16 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
+        /// Đếm số Quản lý đang hoạt động (excludeId: bỏ qua user đang xét)
+        /// </summary>
+        public static int CountActiveManagers(int excludeId = 0)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM users WHERE role = 1 AND active = 1 AND id <> @1",
+                new List<object> { excludeId });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>
         /// Kiểm tra phone đã tồn tại (excludeId: bỏ qua user đang sửa)
         /// </summary>
         public static bool ExistsPhone(string phone, int excludeId = 0)

@@ -22,8 +22,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             if (model.SpendPerPoint <= 0 || model.PointValue <= 0 || model.MinRedeemPts < 0
                 || model.MaxRedeemPct < 1 || model.MaxRedeemPct > 100)
             {
-                TempData["Error"] = "Giá trị không hợp lệ (phải >0, % trong 1-100)";
-                return RedirectToAction(nameof(Index));
+                ModelState.AddModelError("", "Giá trị không hợp lệ (phải >0, % trong 1-100)");
+                return View(model);
             }
             var rule = PointRuleDAL.GetCurrent();
             if (rule == null) return RedirectToAction(nameof(Index));

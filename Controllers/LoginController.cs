@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using NET108_LAB3_NHOM2_SD22301.DAL;
 using NET108_LAB3_NHOM2_SD22301.Models;
 using NET108_LAB3_NHOM2_SD22301.Utils;
@@ -11,11 +12,40 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 {
     public class LoginController : Controller
     {
-        private readonly UserDAL _userDal;
+        private const int MaxLoginFails = 5;
+        private static readonly TimeSpan LoginLockDuration = TimeSpan.FromMinutes(5);
 
-        public LoginController(UserDAL userDal)
+        private readonly UserDAL _userDal;
+        private readonly IMemoryCache _cache;
+
+        public LoginController(UserDAL userDal, IMemoryCache cache)
         {
             _userDal = userDal;
+            _cache = cache;
+        }
+
+        private static string LoginFailKey(string email, string ip) =>
+            $"loginfail:{ip}:{email.Trim().ToLowerInvariant()}";
+
+        private int RemainingLockMinutes(string key)
+        {
+            if (_cache.TryGetValue(key, out (int Fails, DateTimeOffset? LockedUntil) entry) &&
+                entry.LockedUntil.HasValue && entry.LockedUntil.Value > DateTimeOffset.UtcNow)
+                return (int)Math.Ceiling((entry.LockedUntil.Value - DateTimeOffset.UtcNow).TotalMinutes);
+            return 0;
+        }
+
+        private void RegisterLoginFail(string key)
+        {
+            _cache.TryGetValue(key, out (int Fails, DateTimeOffset? LockedUntil) entry);
+            int fails = entry.Fails + 1;
+            DateTimeOffset? lockedUntil = entry.LockedUntil;
+            if (fails >= MaxLoginFails)
+            {
+                lockedUntil = DateTimeOffset.UtcNow.Add(LoginLockDuration);
+                fails = 0;
+            }
+            _cache.Set(key, (fails, lockedUntil), TimeSpan.FromMinutes(15));
         }
 
         // Trang chủ theo vai trò sau đăng nhập (cả 2 action đều tồn tại)
@@ -47,12 +77,23 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             if (!ModelState.IsValid) return View(model);
 
+            string ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            string failKey = LoginFailKey(model.Email, ip);
+            int lockMinutes = RemainingLockMinutes(failKey);
+            if (lockMinutes > 0)
+            {
+                ModelState.AddModelError("", $"Bạn đã nhập sai quá nhiều lần, vui lòng thử lại sau {lockMinutes} phút");
+                return View(model);
+            }
+
             var user = _userDal.FindByEmail(model.Email.Trim());
             if (user == null || !AuthUtil.VerifyPassword(model.Password, user.Password ?? ""))
             {
+                RegisterLoginFail(failKey);
                 ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng");
                 return View(model);
             }
+            _cache.Remove(failKey);
             if (!user.Active)
             {
                 ModelState.AddModelError("", "Tài khoản đã bị khóa");

@@ -571,11 +571,20 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         public static List<BillAdjustmentInfo> GetAdjustments(int billId)
         {
             var list = new List<BillAdjustmentInfo>();
-            var dt = DBUtil.queryDataTable(
-                @"SELECT a.id, a.bill_id, a.old_payment_method, a.new_payment_method, a.reason, a.adjusted_at, u.full_name AS staff_name
-                  FROM bill_adjustments a LEFT JOIN users u ON u.id = a.adjusted_by
-                  WHERE a.bill_id = @1 ORDER BY a.adjusted_at DESC, a.id DESC",
-                new List<object> { billId });
+            DataTable dt;
+            try
+            {
+                dt = DBUtil.queryDataTable(
+                    @"SELECT a.id, a.bill_id, a.old_payment_method, a.new_payment_method, a.reason, a.adjusted_at, u.full_name AS staff_name
+                      FROM bill_adjustments a LEFT JOIN users u ON u.id = a.adjusted_by
+                      WHERE a.bill_id = @1 ORDER BY a.adjusted_at DESC, a.id DESC",
+                    new List<object> { billId });
+            }
+            catch (SqlException)
+            {
+                // Bảng bill_adjustments chưa tồn tại hoặc lỗi DB: không làm sập trang chi tiết
+                return list;
+            }
             foreach (DataRow r in dt.Rows)
             {
                 list.Add(new BillAdjustmentInfo
@@ -640,6 +649,14 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
 
                         tx.Commit();
                         return true;
+                    }
+                    catch (SqlException ex)
+                    {
+                        try { tx.Rollback(); } catch { }
+                        error = ex.Number is 208 or 207 or 2812
+                            ? "Chức năng điều chỉnh chưa sẵn sàng (thiếu bảng lịch sử), vui lòng liên hệ quản trị"
+                            : "Điều chỉnh thất bại do lỗi hệ thống, vui lòng thử lại";
+                        return false;
                     }
                     catch
                     {

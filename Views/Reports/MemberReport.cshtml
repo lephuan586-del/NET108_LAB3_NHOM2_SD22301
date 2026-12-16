@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Báo cáo hội viên";
-    var d = ViewBag.Data as (int NewMembers, int MemberRevenue, int WalkInRevenue, int PointsEarned, int PointsUsed, List<(string Name, string Code, int Spent)> TopMembers)?;
+    var d = ViewBag.Data as (int NewMembers, int MemberRevenue, int WalkInRevenue, int PointsEarned, int PointsUsed, int PointsReversed, List<(string Name, string Code, int Spent)> TopMembers)?;
 }
 <div class="ad-page-header">
     <div><h1>Báo cáo hội viên</h1><div class="ad-sub">Hoạt động và chi tiêu của hội viên</div></div>
@@ -20,7 +20,7 @@
         <div class="col-md-3"><div class="card text-center p-3"><h6>Hội viên mới</h6><h4>@d.Value.NewMembers</h4></div></div>
         <div class="col-md-3"><div class="card text-center p-3"><h6>DT hội viên</h6><h4>@d.Value.MemberRevenue.ToVnd()</h4></div></div>
         <div class="col-md-3"><div class="card text-center p-3"><h6>DT khách vãng lai</h6><h4>@d.Value.WalkInRevenue.ToVnd()</h4></div></div>
-        <div class="col-md-3"><div class="card text-center p-3"><h6>Điểm cấp / đã dùng</h6><h4>@d.Value.PointsEarned / @d.Value.PointsUsed</h4></div></div>
+        <div class="col-md-3"><div class="card text-center p-3"><h6>Điểm cấp / đã dùng / thu hồi</h6><h4>@d.Value.PointsEarned / @d.Value.PointsUsed / @d.Value.PointsReversed</h4></div></div>
     </div>
     <h5>Top 5 hội viên chi tiêu nhiều</h5>
     <table class="table table-sm table-striped" style="max-width:600px">
