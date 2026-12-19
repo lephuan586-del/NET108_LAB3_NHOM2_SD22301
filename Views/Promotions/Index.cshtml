@@ -17,35 +17,39 @@
     </div>
     <div class="col-auto"><button class="btn btn-outline-primary">Lọc</button></div>
 </form>
-<table class="table table-striped table-hover">
-    <thead><tr><th>Mã</th><th>Tên</th><th>Giảm</th><th>Tối thiểu</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr></thead>
+<div class="table-responsive">
+<table class="table table-striped table-hover table-compact">
+    <thead><tr><th>Mã</th><th>Tên</th><th>Giảm</th><th>Tối thiểu</th><th>Thời gian</th><th>Trạng thái</th><th class="ad-row-actions"></th></tr></thead>
     <tbody>
         @foreach (var p in Model)
         {
             <tr>
-                <td>@p.Code</td>
+                <td class="text-nowrap">@p.Code</td>
                 <td>@p.Name</td>
                 <td>@(p.DiscountType == "PERCENT" ? p.DiscountValue + "%" : p.DiscountValue.ToString("N0") + "đ")@(p.MaxDiscount.HasValue ? $" (tối đa {p.MaxDiscount:N0}đ)" : "")</td>
-                <td>@p.MinOrder.ToVnd()</td>
-                <td>@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
-                <td>@(p.Active ? "Đang áp dụng" : "Ngừng")</td>
-                <td>
-                    <a href="/Promotions/Edit/@p.Id" class="btn btn-sm btn-warning">Sửa</a>
-                    @if (p.Active)
-                    {
-                        <form method="post" action="/Promotions/Deactivate" class="d-inline">
+                <td class="text-nowrap">@p.MinOrder.ToVnd()</td>
+                <td class="text-nowrap">@p.StartDate.ToString("dd/MM/yyyy") - @p.EndDate.ToString("dd/MM/yyyy")</td>
+                <td class="text-nowrap">@(p.Active ? "Đang áp dụng" : "Ngừng")</td>
+                <td class="ad-row-actions">
+                    <div class="ad-btn-group">
+                        <a href="/Promotions/Edit/@p.Id" class="btn btn-sm btn-warning">Sửa</a>
+                        @if (p.Active)
+                        {
+                            <form method="post" action="/Promotions/Deactivate">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <button class="btn btn-sm btn-secondary">Ngừng</button>
+                            </form>
+                        }
+                        <form method="post" action="/Promotions/Delete" onsubmit="return confirm('Xóa khuyến mãi?')">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@p.Id" />
-                            <button class="btn btn-sm btn-secondary">Ngừng</button>
+                            <button class="btn btn-sm btn-danger">Xóa</button>
                         </form>
-                    }
-                    <form method="post" action="/Promotions/Delete" class="d-inline" onsubmit="return confirm('Xóa khuyến mãi?')">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="id" value="@p.Id" />
-                        <button class="btn btn-sm btn-danger">Xóa</button>
-                    </form>
+                    </div>
                 </td>
             </tr>
         }
     </tbody>
 </table>
+</div>
