@@ -110,17 +110,22 @@ GO
 
 -- 7. Hội viên (UC14, UC15, UC16, UC17, UC18, UC20)
 CREATE TABLE members (
-    id          INT PRIMARY KEY IDENTITY,
-    code        VARCHAR(10) NOT NULL UNIQUE,         -- mã hội viên hiển thị
-    full_name   NVARCHAR(100) NOT NULL,
-    phone       VARCHAR(10) NOT NULL UNIQUE,         -- dùng để tra cứu nhanh
-    email       VARCHAR(100) NULL,
-    birthday    DATE NULL,
-    points      INT NOT NULL DEFAULT 0,              -- số điểm hiện có
-    total_spent INT NOT NULL DEFAULT 0,              -- tổng chi tiêu tích lũy (đồng)
-    joined_at   DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm đăng ký
-    consent_at  DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm khách đồng ý lưu thông tin
-    active      BIT NOT NULL DEFAULT 1,              -- 1 = hoạt động, 0 = bị khóa
+    id             INT PRIMARY KEY IDENTITY,
+    code           VARCHAR(10) NOT NULL UNIQUE,         -- mã hội viên hiển thị
+    full_name      NVARCHAR(100) NOT NULL,
+    phone          VARCHAR(10) NOT NULL UNIQUE,         -- dùng để tra cứu nhanh
+    email          VARCHAR(100) NULL,
+    birthday       DATE NULL,
+    points         INT NOT NULL DEFAULT 0,              -- số điểm hiện có
+    total_spent    INT NOT NULL DEFAULT 0,              -- tổng chi tiêu tích lũy (đồng)
+    joined_at      DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm đăng ký
+    consent_at     DATETIME NOT NULL DEFAULT GETDATE(), -- thời điểm khách đồng ý lưu thông tin
+    active         BIT NOT NULL DEFAULT 1,              -- 1 = hoạt động, 0 = bị khóa
+    orig_full_name NVARCHAR(100) NULL,                  -- họ tên gốc trước khi ẩn danh
+    orig_phone     VARCHAR(10) NULL,                    -- SĐT gốc trước khi ẩn danh
+    orig_email     VARCHAR(100) NULL,                   -- email gốc trước khi ẩn danh
+    orig_birthday  DATE NULL,                           -- ngày sinh gốc trước khi ẩn danh
+    is_anonymized  BIT NOT NULL DEFAULT 0,              -- 1 = đang ẩn danh, 0 = bình thường
     CONSTRAINT CK_members_points CHECK (points >= 0)
 );
 GO

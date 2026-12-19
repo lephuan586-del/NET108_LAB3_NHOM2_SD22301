@@ -37,7 +37,7 @@
                         <button class="btn btn-sm @(m.Active ? "btn-danger" : "btn-success")">@(m.Active ? "Khóa" : "Mở")</button>
                     </form>
                     <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#adj@m.Id">Điểm</button>
-                    <form method="post" action="/Members/Anonymize" class="d-inline" onsubmit="return confirm('Ẩn danh KHÔNG THỂ khôi phục. Chắc chắn?')">
+                    <form method="post" action="/Members/Anonymize" class="d-inline" onsubmit="return confirm('Thông tin hội viên sẽ bị ẩn. Có thể mở lại để khôi phục. Tiếp tục?')">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@m.Id" />
                         <input type="hidden" name="confirm" value="true" />

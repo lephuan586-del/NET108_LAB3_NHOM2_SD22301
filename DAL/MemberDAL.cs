@@ -20,6 +20,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         public DateTime JoinedAt { get; set; }
         public DateTime ConsentAt { get; set; }
         public bool Active { get; set; }
+        public bool IsAnonymized { get; set; }
 
         /// <summary>
         /// Chuyển đổi dữ liệu từ DataRow sang đối tượng MemberDAL
@@ -38,7 +39,8 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 TotalSpent = Convert.ToInt32(row["total_spent"]),
                 JoinedAt = Convert.ToDateTime(row["joined_at"]),
                 ConsentAt = Convert.ToDateTime(row["consent_at"]),
-                Active = Convert.ToBoolean(row["active"])
+                Active = Convert.ToBoolean(row["active"]),
+                IsAnonymized = row["is_anonymized"] != DBNull.Value && Convert.ToBoolean(row["is_anonymized"])
             };
         }
 
@@ -47,7 +49,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static List<MemberDAL> GetAll()
         {
-            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members";
+            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active, is_anonymized FROM members";
             DataTable dt = DBUtil.queryDataTable(sql, null);
             List<MemberDAL> list = new List<MemberDAL>();
             foreach (DataRow row in dt.Rows)
@@ -62,7 +64,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static MemberDAL? GetById(int id)
         {
-            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members WHERE id = @1";
+            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active, is_anonymized FROM members WHERE id = @1";
             List<object> parameters = new List<object> { id };
             DataTable dt = DBUtil.queryDataTable(sql, parameters);
             if (dt.Rows.Count > 0)
@@ -77,7 +79,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static MemberDAL? GetByPhone(string phone)
         {
-            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members WHERE phone = @1";
+            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active, is_anonymized FROM members WHERE phone = @1";
             List<object> parameters = new List<object> { phone };
             DataTable dt = DBUtil.queryDataTable(sql, parameters);
             if (dt.Rows.Count > 0)
@@ -92,7 +94,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static MemberDAL? GetByCode(string code)
         {
-            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members WHERE code = @1";
+            string sql = "SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active, is_anonymized FROM members WHERE code = @1";
             List<object> parameters = new List<object> { code };
             DataTable dt = DBUtil.queryDataTable(sql, parameters);
             if (dt.Rows.Count > 0)
@@ -173,7 +175,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             var pg = Utils.PaginationUtil.Normalize(page, pageSize, total);
             ps.Add(pg.Offset);
             ps.Add(pg.PageSize);
-            string sql = $"SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active FROM members {where} ORDER BY id OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY";
+            string sql = $"SELECT id, code, full_name, phone, email, birthday, points, total_spent, joined_at, consent_at, active, is_anonymized FROM members {where} ORDER BY id OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY";
             DataTable dt = DBUtil.queryDataTable(sql, ps);
             List<MemberDAL> list = new List<MemberDAL>();
             foreach (DataRow row in dt.Rows) list.Add(MapRow(row));
@@ -318,14 +320,158 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
-        /// Ẩn danh hóa hội viên (không khôi phục được)
+        /// Ẩn danh hóa hội viên (lưu bản gốc vào orig_* trong cùng transaction để có thể khôi phục)
         /// </summary>
         public static bool Anonymize(int id)
         {
             string anonPhone = "X" + id.ToString("D9"); // "X" + 9 số = 10 ký tự, duy nhất
+            using var conn = new SqlConnection(DBUtil.connString);
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                bool isAnonymized;
+                using (var cmdCheck = new SqlCommand("SELECT is_anonymized FROM members WITH (UPDLOCK, HOLDLOCK) WHERE id = @1", conn, tx))
+                {
+                    DBUtil.AddParameters(cmdCheck, new List<object> { id });
+                    object? r = cmdCheck.ExecuteScalar();
+                    if (r == null || r == DBNull.Value)
+                    {
+                        tx.Rollback();
+                        return false;
+                    }
+                    isAnonymized = Convert.ToBoolean(r);
+                }
+
+                // Chỉ copy bản gốc nếu chưa ẩn danh, tránh ghi đè bản gốc bằng dữ liệu đã che
+                if (!isAnonymized)
+                {
+                    using var cmdBackup = new SqlCommand(
+                        @"UPDATE members
+                          SET orig_full_name = full_name,
+                              orig_phone = phone,
+                              orig_email = email,
+                              orig_birthday = birthday,
+                              is_anonymized = 1
+                          WHERE id = @1 AND is_anonymized = 0",
+                        conn, tx);
+                    DBUtil.AddParameters(cmdBackup, new List<object> { id });
+                    cmdBackup.ExecuteNonQuery();
+                }
+
+                using (var cmdAnon = new SqlCommand(
+                    "UPDATE members SET full_name = N'Hội viên đã ẩn danh', phone = @1, email = NULL, birthday = NULL, active = 0 WHERE id = @2",
+                    conn, tx))
+                {
+                    DBUtil.AddParameters(cmdAnon, new List<object> { anonPhone, id });
+                    cmdAnon.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return true;
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Khôi phục thông tin gốc của hội viên đã ẩn danh
+        /// </summary>
+        public static bool Restore(int id, out string? errorMessage)
+        {
+            errorMessage = null;
+            using var conn = new SqlConnection(DBUtil.connString);
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                string? origPhone = null;
+                string? origFullName = null;
+                bool isAnonymized = false;
+
+                using (var cmdRead = new SqlCommand(
+                    "SELECT is_anonymized, orig_full_name, orig_phone FROM members WITH (UPDLOCK, HOLDLOCK) WHERE id = @1",
+                    conn, tx))
+                {
+                    DBUtil.AddParameters(cmdRead, new List<object> { id });
+                    using var reader = cmdRead.ExecuteReader();
+                    if (!reader.Read())
+                    {
+                        reader.Close();
+                        tx.Rollback();
+                        errorMessage = "Không tìm thấy hội viên";
+                        return false;
+                    }
+                    isAnonymized = reader["is_anonymized"] != DBNull.Value && Convert.ToBoolean(reader["is_anonymized"]);
+                    origFullName = reader["orig_full_name"] == DBNull.Value ? null : reader["orig_full_name"].ToString();
+                    origPhone = reader["orig_phone"] == DBNull.Value ? null : reader["orig_phone"].ToString();
+                }
+
+                if (!isAnonymized || string.IsNullOrEmpty(origFullName) || string.IsNullOrEmpty(origPhone))
+                {
+                    tx.Rollback();
+                    errorMessage = "Hội viên không có dữ liệu gốc để khôi phục";
+                    return false;
+                }
+
+                using (var cmdDup = new SqlCommand(
+                    "SELECT COUNT(*) FROM members WHERE phone = @1 AND id <> @2",
+                    conn, tx))
+                {
+                    DBUtil.AddParameters(cmdDup, new List<object> { origPhone, id });
+                    if (Convert.ToInt32(cmdDup.ExecuteScalar()) > 0)
+                    {
+                        tx.Rollback();
+                        errorMessage = $"Không thể khôi phục: số điện thoại gốc ({origPhone}) đã được hội viên khác sử dụng";
+                        return false;
+                    }
+                }
+
+                using (var cmdRestore = new SqlCommand(
+                    @"UPDATE members
+                      SET full_name = orig_full_name,
+                          phone = orig_phone,
+                          email = orig_email,
+                          birthday = orig_birthday,
+                          is_anonymized = 0,
+                          orig_full_name = NULL,
+                          orig_phone = NULL,
+                          orig_email = NULL,
+                          orig_birthday = NULL
+                      WHERE id = @1 AND is_anonymized = 1",
+                    conn, tx))
+                {
+                    DBUtil.AddParameters(cmdRestore, new List<object> { id });
+                    cmdRestore.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return true;
+            }
+            catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+            {
+                try { tx.Rollback(); } catch { }
+                errorMessage = "Không thể khôi phục: số điện thoại gốc đã được hội viên khác sử dụng";
+                return false;
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Cập nhật trạng thái hoạt động (active) của hội viên theo Id
+        /// </summary>
+        public static bool SetActive(int id, bool active)
+        {
             int rows = DBUtil.executeNonQuery(
-                "UPDATE members SET full_name = N'Hội viên đã ẩn danh', phone = @1, email = NULL, birthday = NULL, active = 0 WHERE id = @2",
-                new List<object> { anonPhone, id });
+                "UPDATE members SET active = @1 WHERE id = @2",
+                new List<object> { active, id });
             return rows > 0;
         }
 

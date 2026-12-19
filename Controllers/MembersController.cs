@@ -225,6 +225,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             var m = MemberDAL.GetById(id);
             if (m == null) return NotFound();
+
+            if (!m.Active && m.IsAnonymized)
+            {
+                if (!MemberDAL.Restore(id, out string? errorMsg))
+                {
+                    TempData["Error"] = errorMsg ?? "Không thể khôi phục thông tin hội viên";
+                    return RedirectToAction(nameof(Index));
+                }
+                MemberDAL.SetActive(id, true);
+                TempData["Msg"] = "Đã mở khóa và khôi phục thông tin hội viên";
+                return RedirectToAction(nameof(Index));
+            }
+
             m.Active = !m.Active;
             m.Update();
             TempData["Msg"] = m.Active ? "Đã mở khóa hội viên" : "Đã khóa hội viên";
