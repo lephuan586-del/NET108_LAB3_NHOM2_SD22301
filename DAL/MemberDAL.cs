@@ -465,6 +465,25 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
+        /// Tự động bổ sung 5 cột lưu bản gốc ẩn danh vào bảng members nếu chưa tồn tại
+        /// </summary>
+        public static void EnsureAnonymizeColumns()
+        {
+            string sql = @"
+                IF COL_LENGTH('members', 'orig_full_name') IS NULL
+                    ALTER TABLE dbo.members ADD orig_full_name NVARCHAR(100) NULL;
+                IF COL_LENGTH('members', 'orig_phone') IS NULL
+                    ALTER TABLE dbo.members ADD orig_phone VARCHAR(10) NULL;
+                IF COL_LENGTH('members', 'orig_email') IS NULL
+                    ALTER TABLE dbo.members ADD orig_email VARCHAR(100) NULL;
+                IF COL_LENGTH('members', 'orig_birthday') IS NULL
+                    ALTER TABLE dbo.members ADD orig_birthday DATE NULL;
+                IF COL_LENGTH('members', 'is_anonymized') IS NULL
+                    ALTER TABLE dbo.members ADD is_anonymized BIT NOT NULL CONSTRAINT DF_members_is_anonymized DEFAULT 0;";
+            DBUtil.executeNonQuery(sql, null);
+        }
+
+        /// <summary>
         /// Cập nhật trạng thái hoạt động (active) của hội viên theo Id
         /// </summary>
         public static bool SetActive(int id, bool active)

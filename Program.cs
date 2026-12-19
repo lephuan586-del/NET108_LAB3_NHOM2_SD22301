@@ -7,6 +7,16 @@ var builder = WebApplication.CreateBuilder(args);
 // Gán chuỗi kết nối cho lớp tiện ích DBUtil
 DBUtil.connString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
 
+// Tự động bổ sung các cột hỗ trợ khôi phục ẩn danh cho bảng members nếu DB chưa chạy script
+try
+{
+    MemberDAL.EnsureAnonymizeColumns();
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine($"[Startup] Không thể tự động cập nhật cột ẩn danh cho bảng members ({ex.GetType().Name}: {ex.Message}) - hãy chạy Scripts/AddMemberAnonymizeBackup.sql.");
+}
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddMemoryCache();
 
