@@ -77,6 +77,14 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             int total = subtotal - discount - pointsUsed * pointValue;
             if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
 
+            // Thẻ bàn (nếu có): phải tồn tại và đang hoạt động
+            if (req.CardId.HasValue)
+            {
+                var card = CardDAL.GetById(req.CardId.Value);
+                if (card == null || !card.Status)
+                    return BadRequest(new { ok = false, message = "Thẻ bàn không tồn tại hoặc đã ngừng sử dụng" });
+            }
+
             // Thanh toán ngay: validate phương thức
             string? payMethod = null; int? cashReceived = null;
             if (req.PayNow)
@@ -174,6 +182,13 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
             int total = checked(subtotal - discount - pointsUsed * pointValue);
             if (total < 0) return BadRequest(new { ok = false, message = "Tổng tiền không hợp lệ" });
+
+            if (req.CardId.HasValue)
+            {
+                var card = CardDAL.GetById(req.CardId.Value);
+                if (card == null || (!card.Status && bill.CardId != req.CardId.Value))
+                    return BadRequest(new { ok = false, message = "Thẻ bàn không tồn tại hoặc đã ngừng sử dụng" });
+            }
 
             bill.CardId = req.CardId;
             bill.MemberId = member?.Id;

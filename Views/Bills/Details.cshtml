@@ -9,7 +9,7 @@
     string statusCls = Model.Status == "PAID" ? "paid" : Model.Status == "CANCELLED" ? "cancelled" : "pending";
     string MethodName(string? m) => m == "CASH" ? "Tiền mặt" : m == "TRANSFER" ? "Chuyển khoản" : m == "CARD" ? "Thẻ" : "-";
     var canEdit = Model.Status == "PENDING";
-    var pointRule = NET108_LAB3_NHOM2_SD22301.DAL.PointRuleDAL.GetCurrent();
+    int pointsDiscount = Math.Max(0, Model.Subtotal - Model.DiscountAmount - Model.Total);
 }
 <div class="receipt" id="receipt">
     <div class="text-center">
@@ -48,7 +48,7 @@
     <div class="r-line"></div>
     <div class="d-flex justify-content-between"><span class="text-muted">Tạm tính</span><span>@Model.Subtotal.ToVnd()</span></div>
     @if (Model.DiscountAmount > 0) { <div class="d-flex justify-content-between text-success"><span>Khuyến mãi</span><span>-@Model.DiscountAmount.ToVnd()</span></div> }
-    @if (Model.PointsUsed > 0) { <div class="d-flex justify-content-between text-success"><span>Dùng @Model.PointsUsed điểm</span><span>-@((Model.PointsUsed * (pointRule?.PointValue ?? 0)).ToVnd())</span></div> }
+    @if (Model.PointsUsed > 0) { <div class="d-flex justify-content-between text-success"><span>Dùng @Model.PointsUsed điểm</span><span>-@pointsDiscount.ToVnd()</span></div> }
     <div class="d-flex justify-content-between r-total mt-1"><span>TỔNG CỘNG</span><span>@Model.Total.ToVnd()</span></div>
     @if (Model.Status == "PAID")
     {

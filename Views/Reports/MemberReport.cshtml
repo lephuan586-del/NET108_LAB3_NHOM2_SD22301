@@ -48,10 +48,26 @@ else
                 type: 'bar',
                 data: {
                     labels: ['DT hội viên', 'DT khách vãng lai', 'Điểm cấp', 'Điểm đã dùng'],
-                    datasets: [{
-                        data: [@d.Value.MemberRevenue, @d.Value.WalkInRevenue, @d.Value.PointsEarned, @d.Value.PointsUsed],
-                        backgroundColor: ['#0d6efd', '#6c757d', '#198754', '#dc3545']
-                    }]
+                    datasets: [
+                        {
+                            label: 'Doanh thu (VNĐ)',
+                            data: [@d.Value.MemberRevenue, @d.Value.WalkInRevenue, null, null],
+                            backgroundColor: ['#0d6efd', '#6c757d', '#198754', '#dc3545'],
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Điểm',
+                            data: [null, null, @d.Value.PointsEarned, @d.Value.PointsUsed],
+                            backgroundColor: ['#0d6efd', '#6c757d', '#198754', '#dc3545'],
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    scales: {
+                        y: { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: 'VNĐ' } },
+                        y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Điểm' } }
+                    }
                 }
             });
         </script>

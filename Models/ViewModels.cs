@@ -393,6 +393,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         public List<string> StaffToday { get; set; } = new();
         public List<string> SparkLabels { get; set; } = new();
         public List<int> SparkRevenue { get; set; } = new();
+        public List<int> SparkBillCounts { get; set; } = new();
+        public List<int> SparkPendingCounts { get; set; } = new();
+        public List<int> SparkMembers7d { get; set; } = new();
         public int SparkMax => SparkRevenue.Count == 0 ? 1 : Math.Max(1, SparkRevenue.Max());
     }
 }

@@ -205,5 +205,7 @@
     window.SAVE_URL = '@saveUrl';
     window.IS_EDIT = @(isEdit ? "true" : "false");
     window.BILL_CODE = '@(bill?.Code ?? "")';
+    window.INITIAL_CARD_ID = @(bill?.CardId?.ToString() ?? "null");
+    window.INITIAL_POINTS_USED = @(bill?.PointsUsed ?? 0);
 </script>
 <script src="~/js/pos.js" asp-append-version="true"></script>

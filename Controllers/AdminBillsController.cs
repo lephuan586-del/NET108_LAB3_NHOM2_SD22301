@@ -96,7 +96,13 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Error"] = "Vui lòng chọn phương thức hợp lệ và nhập lý do";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            if (!BillDAL.AdjustPaymentMethod(id, model.PaymentMethod, model.CashReceived, model.Reason.Trim(), AuthUtil.UserId(User), out string? err))
+            if (model.PaymentMethod == "CASH" && (!model.CashReceived.HasValue || model.CashReceived.Value < bill.Total))
+            {
+                TempData["Error"] = "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền hóa đơn";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            int? cashReceived = model.PaymentMethod == "CASH" ? model.CashReceived : null;
+            if (!BillDAL.AdjustPaymentMethod(id, model.PaymentMethod, cashReceived, model.Reason.Trim(), AuthUtil.UserId(User), out string? err))
             {
                 TempData["Error"] = err ?? "Điều chỉnh thất bại";
                 return RedirectToAction(nameof(Details), new { id });

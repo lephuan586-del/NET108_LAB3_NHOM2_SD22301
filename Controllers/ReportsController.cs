@@ -19,6 +19,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 to = DateTime.Today;
                 from = to.Value.AddDays(-29);
             }
+            ViewBag.From = from; ViewBag.To = to;
             if (from.HasValue && to.HasValue && from > to)
             {
                 TempData["Error"] = "Từ ngày không được lớn hơn đến ngày";
@@ -30,7 +31,6 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Error"] = "Không có dữ liệu trong khoảng ngày đã chọn";
                 return View();
             }
-            ViewBag.From = from; ViewBag.To = to;
             ViewBag.ReportData = data;
             return View(data);
         }
@@ -138,7 +138,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             var pr = dtPts.Rows[0];
             int pE = Convert.ToInt32(pr["pts_issued"]), pU = Convert.ToInt32(pr["pts_used"]), pR = Convert.ToInt32(pr["pts_reversed"]);
             bool anyData = DBUtil.queryDataTable($"SELECT COUNT(*) AS c FROM bills b WHERE {dw}", ps).Rows[0]["c"] is int c && c > 0;
-            if (!anyData && newM == 0) return null;
+            if (!anyData && newM == 0 && pE == 0 && pU == 0 && pR == 0) return null;
 
             var dt2 = DBUtil.queryDataTable($@"SELECT TOP 5 m.full_name, m.code, SUM(b.total) AS spent
                 FROM bills b JOIN members m ON m.id = b.member_id

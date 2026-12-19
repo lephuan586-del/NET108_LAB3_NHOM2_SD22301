@@ -47,7 +47,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 StatusPending = status.GetValueOrDefault("PENDING"),
                 StatusCancelled = status.GetValueOrDefault("CANCELLED"),
                 RecentBills = BillDAL.Search(null, null, null, null, null, null, null).Take(8).ToList(),
-                TopDrinks = BillDAL.TopDrinks(30),
+                TopDrinks = BillDAL.TopDrinks(days),
                 RevByStaff = BillDAL.RevenueByStaff(days),
                 PayMethods = BillDAL.PaymentMethodCounts(),
                 StaffToday = WorkScheduleDAL.Search(today, null).Select(s => s.UserName ?? "").Where(n => n != "").Distinct().ToList()
@@ -55,11 +55,17 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
 
             // Sparkline 7 ngày
             var daily7 = BillDAL.DailyRevenue(7);
+            var dailyCounts7 = BillDAL.DailyCounts(7);
+            var dailyMembers7 = MemberDAL.DailyJoined(7);
             for (int i = 6; i >= 0; i--)
             {
                 var day = today.AddDays(-i);
                 vm.SparkLabels.Add(day.ToString("dd/MM"));
                 vm.SparkRevenue.Add(daily7.FirstOrDefault(x => x.Day == day).Revenue);
+                var dc = dailyCounts7.FirstOrDefault(x => x.Day == day);
+                vm.SparkBillCounts.Add(dc.TotalCount);
+                vm.SparkPendingCounts.Add(dc.PendingCount);
+                vm.SparkMembers7d.Add(dailyMembers7.FirstOrDefault(x => x.Day == day).Count);
             }
 
             // Nhan + du lieu du N ngay cho bieu do vung

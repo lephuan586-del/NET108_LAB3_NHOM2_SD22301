@@ -104,6 +104,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 ModelState.AddModelError("Code", "Mã khuyến mãi đã tồn tại");
                 return false;
             }
+            if (m.DiscountType != "PERCENT" && m.DiscountType != "AMOUNT")
+            {
+                ModelState.AddModelError("DiscountType", "Loại giảm giá không hợp lệ");
+                return false;
+            }
             if (m.DiscountValue <= 0 || (m.DiscountType == "PERCENT" && m.DiscountValue > 100))
             {
                 ModelState.AddModelError("DiscountValue", "Mức giảm không hợp lệ (PERCENT <= 100)");
@@ -124,7 +129,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             DiscountType = m.DiscountType,
             DiscountValue = m.DiscountValue,
             MinOrder = m.MinOrder,
-            MaxDiscount = m.MaxDiscount,
+            MaxDiscount = m.DiscountType == "PERCENT" ? m.MaxDiscount : null,
             StartDate = m.StartDate,
             EndDate = m.EndDate,
             Active = m.Active

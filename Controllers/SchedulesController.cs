@@ -13,10 +13,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [HttpGet]
         public IActionResult Index(DateTime? date, int? userId)
         {
-            var schedules = WorkScheduleDAL.Search(date, userId);
-            ViewBag.Date = date ?? DateTime.Today;
+            var targetDate = date ?? DateTime.Today;
+            var schedules = WorkScheduleDAL.Search(targetDate, userId);
+            ViewBag.Date = targetDate;
             ViewBag.UserId = userId;
-            ViewBag.Users = UserDAL.GetAll().Where(u => u.Active).Select(u => new { u.Id, u.FullName }).ToList();
+            ViewBag.Users = UserDAL.GetAll().Where(u => u.Active && !u.Role).Select(u => new { u.Id, u.FullName }).ToList();
             ViewBag.Shifts = ShiftDAL.GetAll().Where(s => s.Active).ToList();
             return View(schedules);
         }

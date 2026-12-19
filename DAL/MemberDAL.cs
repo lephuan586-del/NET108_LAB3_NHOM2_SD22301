@@ -274,6 +274,41 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
+        /// Điều chỉnh điểm và ghi lịch sử point_transactions trong cùng 1 transaction
+        /// </summary>
+        public static bool AdjustPointsWithTransaction(int memberId, int delta, string reason)
+        {
+            using var conn = new SqlConnection(DBUtil.connString);
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                using (var cmdUpd = new SqlCommand("UPDATE members SET points = points + @1 WHERE id = @2 AND points + @1 >= 0 AND active = 1", conn, tx))
+                {
+                    DBUtil.AddParameters(cmdUpd, new List<object> { delta, memberId });
+                    if (cmdUpd.ExecuteNonQuery() == 0)
+                    {
+                        tx.Rollback();
+                        return false;
+                    }
+                }
+                using (var cmdIns = new SqlCommand(
+                    "INSERT INTO point_transactions (member_id, bill_id, points, type, created_at, note) VALUES (@1, NULL, @2, @3, @4, @5)", conn, tx))
+                {
+                    DBUtil.AddParameters(cmdIns, new List<object> { memberId, delta, "ADJUST", DateTime.Now, reason });
+                    cmdIns.ExecuteNonQuery();
+                }
+                tx.Commit();
+                return true;
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        /// <summary>
         /// Cộng tổng chi tiêu
         /// </summary>
         public static void AddTotalSpent(int memberId, int amount)
@@ -310,6 +345,21 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                 "SELECT COUNT(*) FROM members WHERE joined_at >= @1 AND joined_at < @2",
                 new List<object> { from, to });
             return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>Số hội viên đăng ký theo ngày trong N ngày gần nhất</summary>
+        public static List<(DateTime Day, int Count)> DailyJoined(int days)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                $@"SELECT CAST(joined_at AS date) AS d, COUNT(*) AS c
+                  FROM members
+                  WHERE joined_at >= DATEADD(day,-{days - 1},CAST(GETDATE() AS date))
+                  GROUP BY CAST(joined_at AS date) ORDER BY d",
+                null);
+            var list = new List<(DateTime, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["c"])));
+            return list;
         }
     }
 }

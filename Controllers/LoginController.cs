@@ -115,7 +115,14 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 new Claim(ClaimTypes.Role, user.Role ? "Manager" : "Employee")
             };
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            await HttpContext.SignInAsync(new ClaimsPrincipal(identity));
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties
+                {
+                    IsPersistent = model.RememberMe,
+                    ExpiresUtc = model.RememberMe ? DateTimeOffset.UtcNow.AddDays(7) : null
+                });
 
             // ReturnUrl mặc định/rỗng -> dashboard theo vai trò; ReturnUrl cụ thể -> về đúng trang đó
             if (!string.IsNullOrEmpty(model.ReturnUrl) && model.ReturnUrl != "/" && Url.IsLocalUrl(model.ReturnUrl))

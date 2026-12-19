@@ -40,9 +40,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             if (!ModelState.IsValid) return View(model);
             var user = _userDal.FindByEmail(model.Email.Trim());
-            if (user == null)
+            if (user == null || !user.Active)
             {
-                ModelState.AddModelError("", "Email không tồn tại trong hệ thống");
+                ModelState.AddModelError("", user == null ? "Email không tồn tại trong hệ thống" : "Tài khoản đã bị khóa");
                 return View(model);
             }
 
@@ -121,9 +121,9 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             if (!ModelState.IsValid) return View(model);
             var user = _userDal.FindByEmail(model.Email.Trim());
-            if (user == null)
+            if (user == null || !user.Active)
             {
-                ModelState.AddModelError("", "Email không tồn tại");
+                ModelState.AddModelError("", user == null ? "Email không tồn tại" : "Tài khoản đã bị khóa");
                 return View(model);
             }
             // Giới hạn số lần nhập sai mã OTP theo email

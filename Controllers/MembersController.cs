@@ -239,25 +239,21 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             var m = MemberDAL.GetById(model.MemberId);
             if (m == null) return NotFound();
+            if (!m.Active || m.FullName == "Hội viên đã ẩn danh")
+            {
+                TempData["Error"] = "Không thể điều chỉnh điểm cho hội viên đã khóa hoặc ẩn danh";
+                return RedirectToAction(nameof(Index));
+            }
             if (model.Points == 0 || string.IsNullOrWhiteSpace(model.Reason))
             {
                 TempData["Error"] = "Số điểm phải khác 0 và phải nhập lý do";
                 return RedirectToAction(nameof(Index));
             }
-            if (MemberDAL.AddPoints(m.Id, model.Points) == 0)
+            if (!MemberDAL.AdjustPointsWithTransaction(m.Id, model.Points, model.Reason.Trim()))
             {
                 TempData["Error"] = "Điểm không đủ để trừ";
                 return RedirectToAction(nameof(Index));
             }
-            new PointTransactionDAL
-            {
-                MemberId = m.Id,
-                BillId = null,
-                Points = model.Points,
-                Type = "ADJUST",
-                CreatedAt = DateTime.Now,
-                Note = model.Reason.Trim()
-            }.Insert();
             TempData["Msg"] = "Điều chỉnh điểm thành công";
             return RedirectToAction(nameof(Index));
         }

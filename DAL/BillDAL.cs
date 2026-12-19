@@ -77,12 +77,19 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         /// </summary>
         public static BillDAL? GetById(int id)
         {
-            string sql = "SELECT id, user_id, card_id, code, created_at, total, status, cancel_reason, subtotal, discount_amount, points_used, points_earned, payment_method, cash_received, member_id, promotion_id FROM bills WHERE id = @1";
+            string sql = @"SELECT b.id, b.user_id, b.card_id, b.code, b.created_at, b.total, b.status, b.cancel_reason,
+                b.subtotal, b.discount_amount, b.points_used, b.points_earned, b.payment_method, b.cash_received, b.member_id, b.promotion_id,
+                c.code AS card_code
+                FROM bills b
+                LEFT JOIN cards c ON c.id = b.card_id
+                WHERE b.id = @1";
             List<object> parameters = new List<object> { id };
             DataTable dt = DBUtil.queryDataTable(sql, parameters);
             if (dt.Rows.Count > 0)
             {
-                return MapRow(dt.Rows[0]);
+                var b = MapRow(dt.Rows[0]);
+                b.CardCode = dt.Rows[0]["card_code"] == DBNull.Value ? null : Convert.ToInt32(dt.Rows[0]["card_code"]);
+                return b;
             }
             return null;
         }
@@ -626,13 +633,13 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                             oldMethod = o == null || o == DBNull.Value ? null : o.ToString();
                         }
 
-                        int? finalCash = newMethod == "CASH" ? (cashReceived ?? bill.Total) : null;
-                        if (newMethod == "CASH" && finalCash < bill.Total)
+                        if (newMethod == "CASH" && (!cashReceived.HasValue || cashReceived.Value < bill.Total))
                         {
                             tx.Rollback();
                             error = "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền hóa đơn";
                             return false;
                         }
+                        int? finalCash = newMethod == "CASH" ? cashReceived : null;
 
                         using (var cmd = new SqlCommand("UPDATE bills SET payment_method=@1, cash_received=@2 WHERE id=@3 AND status='PAID'", conn, tx))
                         {
@@ -750,6 +757,22 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             List<(DateTime, int)> list = new List<(DateTime, int)>();
             foreach (DataRow row in dt.Rows)
                 list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["rev"])));
+            return list;
+        }
+
+        /// <summary>Số hóa đơn và số phiếu chờ theo ngày trong N ngày gần nhất</summary>
+        public static List<(DateTime Day, int TotalCount, int PendingCount)> DailyCounts(int days)
+        {
+            DataTable dt = DBUtil.queryDataTable(
+                $@"SELECT CAST(created_at AS date) AS d, COUNT(*) AS total_c,
+                    ISNULL(SUM(CASE WHEN status='PENDING' THEN 1 ELSE 0 END), 0) AS pending_c
+                  FROM bills
+                  WHERE created_at >= DATEADD(day,-{days - 1},CAST(GETDATE() AS date))
+                  GROUP BY CAST(created_at AS date) ORDER BY d",
+                null);
+            var list = new List<(DateTime, int, int)>();
+            foreach (DataRow row in dt.Rows)
+                list.Add((Convert.ToDateTime(row["d"]), Convert.ToInt32(row["total_c"]), Convert.ToInt32(row["pending_c"])));
             return list;
         }
 

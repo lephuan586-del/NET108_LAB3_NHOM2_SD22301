@@ -15,6 +15,8 @@
 
     const SUGAR_OPTS = [0, 30, 50, 70, 100];
     const ICE_OPTS = [['NONE', 'Không đá'], ['LESS', 'Ít đá'], ['NORMAL', 'Vừa'], ['MORE', 'Nhiều đá']];
+    const MAX_QTY_PER_LINE = 99;
+    const MAX_TOTAL_QTY = 500;
     const CAT_COLORS = ['#E9C9A0', '#D8BBA6', '#CFDCC4', '#E7C4CB', '#C9DDEB', '#F2DE9B'];
     const fmt = n => new Intl.NumberFormat('vi-VN').format(n || 0) + ' ₫';
     const strip = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -25,8 +27,8 @@
     const S = {
         lines: [],            // {key,drinkId,name,price,qty,note,sugar,ice}
         member: MEMBER0,      // {id,code,fullName,phone,points}
-        cardId: null,
-        pointsUsed: 0,
+        cardId: window.INITIAL_CARD_ID ?? null,
+        pointsUsed: window.INITIAL_POINTS_USED || 0,
         cat: 0,               // 0 = tất cả
         query: '',
         preview: { subtotal: 0, discount: 0, promoName: null, pointsValue: 0, total: 0 },
@@ -89,6 +91,18 @@
             const j = await r.json();
             if (j.ok) {
                 S.preview = { subtotal: j.subtotal, discount: j.discount, promoName: j.promoName, pointsValue: j.pointsValue, total: j.total };
+                const hintEl = $('pointsHint');
+                if (hintEl) {
+                    if (j.pointError) {
+                        hintEl.textContent = j.pointError;
+                        hintEl.classList.remove('text-muted');
+                        hintEl.classList.add('text-danger');
+                    } else {
+                        hintEl.textContent = RULE ? `Tối thiểu ${RULE.minRedeemPts} điểm · tối đa ${RULE.maxRedeemPct}% đơn · 1 điểm = ${fmt(RULE.pointValue)}` : '';
+                        hintEl.classList.remove('text-danger');
+                        hintEl.classList.add('text-muted');
+                    }
+                }
             } else {
                 S.preview = { subtotal: subtotal(), discount: 0, promoName: null, pointsValue: 0, total: subtotal() };
                 if (j.message) toast(j.message, true);
@@ -347,9 +361,10 @@
     $('optSugar').addEventListener('click', e => { const b = e.target.closest('.opt-chip'); if (b) { $('optSugar').querySelectorAll('.opt-chip').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } });
     $('optIce').addEventListener('click', e => { const b = e.target.closest('.opt-chip'); if (b) { $('optIce').querySelectorAll('.opt-chip').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); } });
     $('optQtyMinus').addEventListener('click', () => { optQty = Math.max(1, optQty - 1); $('optQtyNum').textContent = optQty; });
-    $('optQtyPlus').addEventListener('click', () => { optQty++; $('optQtyNum').textContent = optQty; });
+    $('optQtyPlus').addEventListener('click', () => { optQty = Math.min(MAX_QTY_PER_LINE, optQty + 1); $('optQtyNum').textContent = optQty; });
     $('optConfirm').addEventListener('click', () => {
-        const sugar = +$('optSugar').querySelector('.sel')?.dataset.s ?? 100;
+        const rawSugar = $('optSugar').querySelector('.sel')?.dataset.s;
+        const sugar = rawSugar !== undefined ? +rawSugar : 100;
         const ice = $('optIce').querySelector('.sel')?.dataset.ice ?? 'NORMAL';
         const note = $('optNote').value.trim();
         if (optLine) {
@@ -390,7 +405,7 @@
             <span class="pos-chip">${esc(m.fullName)} · ${m.points} điểm<button class="x" id="memberRemove">✕</button></span>` :
             `<span class="pos-guest">Khách vãng lai</span>`;
         const rm = $('memberRemove');
-        if (rm) rm.addEventListener('click', () => { S.member = null; S.pointsUsed = 0; $('pointsUsed').value = 0; renderMember(); renderPointsBox(); schedulePreview(); });
+        if (rm) rm.addEventListener('click', () => { S.member = null; S.pointsUsed = 0; $('pointsUsed').value = 0; $('usePoints').checked = false; renderMember(); renderPointsBox(); schedulePreview(); });
         renderPointsBox();
     }
 
@@ -407,7 +422,10 @@
         box.classList.remove('d-none');
         $('pointsMax').textContent = maxUsablePoints();
         $('pointsUsed').max = maxUsablePoints();
-        $('pointsHint').textContent = RULE ? `Tối thiểu ${RULE.minRedeemPts} điểm · tối đa ${RULE.maxRedeemPct}% đơn · 1 điểm = ${fmt(RULE.pointValue)}` : '';
+        const hintEl = $('pointsHint');
+        hintEl.classList.remove('text-danger');
+        hintEl.classList.add('text-muted');
+        hintEl.textContent = RULE ? `Tối thiểu ${RULE.minRedeemPts} điểm · tối đa ${RULE.maxRedeemPct}% đơn · 1 điểm = ${fmt(RULE.pointValue)}` : '';
     }
     $('pointsUsed').addEventListener('input', () => {
         let v = Math.max(0, parseInt($('pointsUsed').value) || 0);
@@ -418,17 +436,25 @@
     });
     $('btnPointsMax').addEventListener('click', () => { $('pointsUsed').value = maxUsablePoints(); $('pointsUsed').dispatchEvent(new Event('input')); });
     $('usePoints').addEventListener('change', e => {
-        if (!e.target.checked) { S.pointsUsed = 0; $('pointsUsed').value = 0; }
-        else $('pointsUsed').value = Math.min(RULE?.minRedeemPts || 0, maxUsablePoints());
-        S.pointsUsed = parseInt($('pointsUsed').value) || 0;
+        const mx = maxUsablePoints(), minPts = RULE?.minRedeemPts || 0;
+        if (!e.target.checked) {
+            S.pointsUsed = 0; $('pointsUsed').value = 0;
+        } else if (mx < minPts) {
+            e.target.checked = false;
+            S.pointsUsed = 0; $('pointsUsed').value = 0;
+            toast(`Đơn hàng chưa đủ điều kiện dùng tối thiểu ${minPts} điểm`, true);
+        } else {
+            S.pointsUsed = minPts; $('pointsUsed').value = minPts;
+        }
         schedulePreview(); renderPointsBox();
     });
 
     // ---------- Thẻ ----------
     const CARDS = window.CARDS || [];
     function renderCard() {
+        const c = CARDS.find(x => x.id === S.cardId);
         cardBox.querySelector('#cardResult').innerHTML = S.cardId ?
-            `<span class="pos-chip">Thẻ #${S.cardId}<button class="x" id="cardRemove">✕</button></span>` :
+            `<span class="pos-chip">Thẻ #${c ? esc(c.code) : S.cardId}<button class="x" id="cardRemove">✕</button></span>` :
             `<button class="btn btn-sm btn-outline-primary" id="btnPickCard">Chọn thẻ</button>`;
         const rm = $('cardRemove'); if (rm) rm.addEventListener('click', () => { S.cardId = null; renderCard(); schedulePreview(); });
         const pk = $('btnPickCard');
@@ -675,8 +701,17 @@
                 const el = linesEl.querySelector(`[data-i="${S.selIdx}"]`); el?.scrollIntoView({ block: 'nearest' });
             } else if (S.selIdx >= 0 && S.lines[S.selIdx]) {
                 const l = S.lines[S.selIdx];
-                if (e.key === '+') { l.qty++; renderCart(); renderMenu(); }
-                else if (e.key === '-') { l.qty--; if (l.qty <= 0) removeLine(S.selIdx, true); renderCart(); renderMenu(); }
+                if (e.key === '+') {
+                    if (l.qty >= MAX_QTY_PER_LINE) { toast(`Số lượng mỗi món tối đa ${MAX_QTY_PER_LINE}`, true); return; }
+                    if (S.lines.reduce((a, x) => a + x.qty, 0) >= MAX_TOTAL_QTY) { toast(`Tổng số lượng tối đa ${MAX_TOTAL_QTY} món/phiếu`, true); return; }
+                    l.qty++; schedulePreview(); renderCart(); renderMenu();
+                }
+                else if (e.key === '-') {
+                    l.qty--;
+                    if (l.qty <= 0) removeLine(S.selIdx, true);
+                    else schedulePreview();
+                    renderCart(); renderMenu();
+                }
                 else if (e.key === 'Delete') { removeLine(S.selIdx, true); renderCart(); renderMenu(); }
             } else if (e.key === 'Escape') { closeDrawer(); }
         }
@@ -727,7 +762,7 @@
             valid.forEach(l => addLine({ drinkId: l.d, qty: l.q, note: l.n, sugar: l.s, ice: l.i }));
             if (d.member) { S.member = d.member; renderMember(); }
             if (d.cardId) { S.cardId = d.cardId; renderCard(); }
-            if (d.pointsUsed) { S.pointsUsed = d.pointsUsed; $('pointsUsed').value = d.pointsUsed; }
+            if (d.pointsUsed) { S.pointsUsed = d.pointsUsed; $('pointsUsed').value = d.pointsUsed; $('usePoints').checked = d.pointsUsed > 0; }
             schedulePreview();
         } catch (e) { }
     }
@@ -763,6 +798,7 @@
 
     // ---------- Init ----------
     renderCats(); renderMenu(); renderCart(); renderMember(); renderCard();
+    if (S.pointsUsed > 0) { $('usePoints').checked = true; $('pointsUsed').value = S.pointsUsed; }
     loadDraft();
     selfTest();
     if (IS_EDIT) { const bt = $('btnSave'); if (bt) bt.textContent = 'Cập nhật phiếu'; }

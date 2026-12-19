@@ -23,7 +23,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 || model.MaxRedeemPct < 1 || model.MaxRedeemPct > 100)
             {
                 ModelState.AddModelError("", "Giá trị không hợp lệ (phải >0, % trong 1-100)");
-                return View(model);
+                return View("Index", model);
             }
             var rule = PointRuleDAL.GetCurrent();
             if (rule == null) return RedirectToAction(nameof(Index));

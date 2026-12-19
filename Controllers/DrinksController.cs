@@ -96,19 +96,28 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             if (imgError != null)
             {
                 ModelState.AddModelError("ImageUrl", imgError);
-                ViewBag.Categories = CategoryDAL.GetAll();
+                ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active || c.Id == old.CategoryId).ToList();
                 return View("Form", model);
             }
-            // Xóa ảnh cũ (file local) nếu đổi sang ảnh mới
-            if (img != old.Image) FileUtil.DeleteImage(old.Image, _env);
 
+            string? oldImg = old.Image;
             old.CategoryId = model.CategoryId;
             old.Name = model.Name.Trim();
             old.Price = model.Price;
             old.Image = img;
             old.Description = model.Description;
             old.Active = model.Active;
-            old.Update();
+            if (!old.Update())
+            {
+                TempData["Error"] = "Cập nhật đồ uống thất bại";
+                ViewBag.Categories = CategoryDAL.GetAll().Where(c => c.Active || c.Id == old.CategoryId).ToList();
+                return View("Form", model);
+            }
+            // Chỉ xóa ảnh cũ (file local) sau khi Update DB thành công
+            if (img != oldImg && !string.IsNullOrEmpty(oldImg) && !oldImg.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                FileUtil.DeleteImage(oldImg, _env);
+            }
             TempData["Msg"] = "Cập nhật đồ uống thành công";
             return RedirectToAction(nameof(Index));
         }

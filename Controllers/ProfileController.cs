@@ -34,23 +34,24 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(ProfileViewModel model)
         {
+            var u = CurrentUser();
+            if (u == null) return RedirectToAction("Login", "Login");
+            model.Id = u.Id;
             model.FullName = (model.FullName ?? "").Trim();
             model.Phone = (model.Phone ?? "").Trim();
             model.Email = (model.Email ?? "").Trim();
             ModelState.Clear();
             if (!TryValidateModel(model)) return View(model);
-            if (UserDAL.ExistsEmail(model.Email, model.Id))
+            if (UserDAL.ExistsEmail(model.Email, u.Id))
             {
                 ModelState.AddModelError("Email", "Email đã được tài khoản khác sử dụng");
                 return View(model);
             }
-            if (UserDAL.ExistsPhone(model.Phone, model.Id))
+            if (UserDAL.ExistsPhone(model.Phone, u.Id))
             {
                 ModelState.AddModelError("Phone", "Số điện thoại đã được tài khoản khác sử dụng");
                 return View(model);
             }
-            var u = CurrentUser();
-            if (u == null) return RedirectToAction("Login", "Login");
             try
             {
                 if (!u.UpdateProfile(model.FullName, model.Phone, model.Email))
