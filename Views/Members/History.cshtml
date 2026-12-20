@@ -6,6 +6,7 @@
 }
 <h4>Lịch sử - @m.FullName (@m.Code)</h4>
 <form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
     <div class="col-auto"><input type="date" name="from" class="form-control" value="@ViewBag.From?.ToString("yyyy-MM-dd")" /></div>
     <div class="col-auto"><input type="date" name="to" class="form-control" value="@ViewBag.To?.ToString("yyyy-MM-dd")" /></div>
     <div class="col-auto"><button class="btn btn-primary">Lọc</button></div>
@@ -59,4 +60,4 @@ else
         </tbody>
     </table>
 }
-<a href="/Members/Lookup?key=@m.Phone" class="btn btn-outline-secondary">Quay lại</a>
+<a href="@ViewBag.ReturnUrl" class="btn btn-outline-secondary">Quay lại</a>

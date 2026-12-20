@@ -1,6 +1,7 @@
 @{
     ViewData["Title"] = "Tra cứu hội viên";
     var m = ViewBag.Member as NET108_LAB3_NHOM2_SD22301.DAL.MemberDAL;
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
 }
 <h4>Tra cứu hội viên</h4>
 <form method="get" class="row g-2 mb-3" style="max-width:600px">
@@ -25,7 +26,7 @@
             </table>
             @if (User.IsInRole("Manager"))
             {
-                <a href="/Members/History/@m.Id" class="btn btn-info">Lịch sử</a>
+                <a href="/Members/History/@m.Id?returnUrl=@Uri.EscapeDataString(currentUrl)" class="btn btn-info">Lịch sử</a>
             }
             <a href="/Members/Edit/@m.Id" class="btn btn-warning">Sửa</a>
         </div>

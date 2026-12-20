@@ -150,17 +150,19 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         // UC17: lịch sử hóa đơn + biến động điểm (chỉ Quản lý — nhân viên không xem lịch sử hóa đơn hội viên)
         [HttpGet]
         [Authorize(Policy = "ManagerOnly")]
-        public IActionResult History(int id, DateTime? from, DateTime? to)
+        public IActionResult History(int id, DateTime? from, DateTime? to, string? returnUrl)
         {
             var m = MemberDAL.GetById(id);
             if (m == null) return NotFound();
+            string? validReturnUrl = !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : null;
             if (from.HasValue && to.HasValue && from > to)
             {
                 TempData["Error"] = "Từ ngày không được lớn hơn đến ngày";
-                return RedirectToAction(nameof(Lookup), new { key = m.Phone });
+                return RedirectToAction(nameof(History), new { id, returnUrl = validReturnUrl });
             }
             ViewBag.Member = m;
             ViewBag.From = from; ViewBag.To = to;
+            ViewBag.ReturnUrl = validReturnUrl ?? $"/Members/Lookup?key={Uri.EscapeDataString(m.Phone ?? "")}";
             ViewBag.Bills = BillDAL.Search(from, to, null, null, null, null, null, false, id);
             var txs = PointTransactionDAL.GetByMemberId(id);
             ViewBag.Transactions = txs
@@ -172,11 +174,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         // UC17: xem chi tiết hóa đơn chỉ đọc (chỉ Quản lý)
         [HttpGet]
         [Authorize(Policy = "ManagerOnly")]
-        public IActionResult BillDetails(int billId)
+        public IActionResult BillDetails(int id)
         {
-            var bill = BillDAL.GetById(billId);
+            var bill = BillDAL.GetById(id);
             if (bill == null) return NotFound();
-            ViewBag.Items = BillDetailDAL.GetInfoByBillId(billId);
+            ViewBag.Items = BillDetailDAL.GetInfoByBillId(id);
             ViewBag.StaffName = UserDAL.GetById(bill.UserId)?.FullName;
             return View(bill);
         }

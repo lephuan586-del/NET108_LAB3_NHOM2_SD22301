@@ -1,6 +1,7 @@
 @model List<NET108_LAB3_NHOM2_SD22301.DAL.MemberDAL>
 @{
     ViewData["Title"] = "Quản lý hội viên";
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
 }
 <div class="ad-page-header">
     <div><h1>Quản lý hội viên</h1><div class="ad-sub">@ViewBag.Total hội viên</div></div>
@@ -32,7 +33,7 @@
                 <td class="text-nowrap">@(m.Active ? "Hoạt động" : "Đã khóa")</td>
                 <td class="ad-row-actions">
                     <div class="ad-btn-group">
-                        <a href="/Members/History/@m.Id" class="btn btn-sm btn-info">Lịch sử</a>
+                        <a href="/Members/History/@m.Id?returnUrl=@Uri.EscapeDataString(currentUrl)" class="btn btn-sm btn-info">Lịch sử</a>
                         <form method="post" action="/Members/ToggleActive">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@m.Id" />
