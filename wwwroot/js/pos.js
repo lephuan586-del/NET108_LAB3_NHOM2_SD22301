@@ -31,7 +31,7 @@
         pointsUsed: window.INITIAL_POINTS_USED || 0,
         cat: 0,               // 0 = tất cả
         query: '',
-        preview: { subtotal: 0, discount: 0, promoName: null, pointsValue: 0, total: 0 },
+        preview: { subtotal: 0, discount: 0, promoName: null, pointsValue: 0, total: 0, maxPoints: 0 },
         previewTimer: null,
         selIdx: -1,
         payMethod: 'CASH',
@@ -75,8 +75,18 @@
         clearTimeout(S.previewTimer);
         S.previewTimer = setTimeout(fetchPreview, 250);
     }
-    async function fetchPreview() {
-        if (!S.lines.length) { S.preview = { subtotal: 0, discount: 0, promoName: null, pointsValue: 0, total: 0 }; renderTotals(); return; }
+    async function fetchPreview(isRetry = false) {
+        if (!S.lines.length) {
+            S.preview = { subtotal: 0, discount: 0, promoName: null, pointsValue: 0, total: 0, maxPoints: 0 };
+            if (S.pointsUsed > 0) {
+                S.pointsUsed = 0;
+                const ptsInput = $('pointsUsed'); if (ptsInput) ptsInput.value = 0;
+                const chk = $('usePoints'); if (chk) chk.checked = false;
+            }
+            renderPointsBox();
+            renderTotals();
+            return;
+        }
         try {
             const body = {
                 items: S.lines.map(l => ({ drinkId: l.drinkId, quantity: l.qty, note: l.note || null, sugarLevel: l.sugar, iceLevel: l.ice })),
@@ -90,7 +100,21 @@
             });
             const j = await r.json();
             if (j.ok) {
-                S.preview = { subtotal: j.subtotal, discount: j.discount, promoName: j.promoName, pointsValue: j.pointsValue, total: j.total };
+                S.preview = { subtotal: j.subtotal, discount: j.discount, promoName: j.promoName, pointsValue: j.pointsValue, total: j.total, maxPoints: j.maxPoints ?? 0 };
+                if (S.pointsUsed > 0 && (!S.member || S.pointsUsed > S.preview.maxPoints)) {
+                    const minPts = RULE?.minRedeemPts || 0;
+                    const newPts = (!S.member || S.preview.maxPoints < minPts) ? 0 : S.preview.maxPoints;
+                    S.pointsUsed = newPts;
+                    const ptsInput = $('pointsUsed'); if (ptsInput) ptsInput.value = newPts;
+                    if (newPts === 0) {
+                        const chk = $('usePoints'); if (chk) chk.checked = false;
+                    }
+                    toast('Điểm dùng đã được điều chỉnh theo giá trị đơn mới', false);
+                    if (!isRetry) {
+                        return fetchPreview(true);
+                    }
+                }
+                renderPointsBox();
                 const hintEl = $('pointsHint');
                 if (hintEl) {
                     if (j.pointError) {
@@ -104,12 +128,12 @@
                     }
                 }
             } else {
-                S.preview = { subtotal: subtotal(), discount: 0, promoName: null, pointsValue: 0, total: subtotal() };
+                S.preview = { subtotal: subtotal(), discount: 0, promoName: null, pointsValue: 0, total: subtotal(), maxPoints: 0 };
                 if (j.message) toast(j.message, true);
             }
         } catch (e) {
             // mất mạng: hiển thị tạm tính, giữ giỏ
-            S.preview = { subtotal: subtotal(), discount: 0, promoName: null, pointsValue: 0, total: subtotal() };
+            S.preview = { subtotal: subtotal(), discount: 0, promoName: null, pointsValue: 0, total: subtotal(), maxPoints: 0 };
         }
         renderTotals();
     }
@@ -119,7 +143,7 @@
         subEl.textContent = fmt(p.subtotal);
         discEl.textContent = p.discount > 0 ? `-${fmt(p.discount)}${p.promoName ? ' · ' + p.promoName : ''}` : '—';
         discEl.parentElement.style.display = p.discount > 0 ? '' : 'none';
-        const showPts = S.member && S.pointsUsed > 0;
+        const showPts = S.member && S.pointsUsed > 0 && p.pointsValue > 0;
         ptsEl.textContent = showPts ? `-${fmt(p.pointsValue)} (${S.pointsUsed} điểm)` : '—';
         ptsEl.parentElement.style.display = showPts ? '' : 'none';
         totalEl.textContent = fmt(p.total);
@@ -341,7 +365,10 @@
 
     function openOptionModal(line, drink) {
         if (line) {
-            optLine = line; optDrink = drinkById(line.drinkId);
+            optLine = line;
+            const foundDrink = drinkById(line.drinkId);
+            optDrink = foundDrink || { id: line.drinkId, name: line.name, price: line.price };
+            if (!foundDrink) toast('Món này đã ngừng bán, hãy xóa khỏi phiếu trước khi lưu', true);
             optQty = line.qty;
         } else {
             optLine = null; optDrink = drink; optQty = 1;
@@ -411,7 +438,9 @@
 
     // Điểm
     function maxUsablePoints() {
-        if (!S.member || !RULE || RULE.pointValue <= 0) return 0;
+        if (!S.member) return 0;
+        if (typeof S.preview.maxPoints === 'number') return Math.max(0, Math.min(S.member.points, S.preview.maxPoints));
+        if (!RULE || RULE.pointValue <= 0) return 0;
         const base = S.preview.subtotal - S.preview.discount;
         const byPct = Math.floor(base * RULE.maxRedeemPct / 100 / RULE.pointValue);
         return Math.max(0, Math.min(S.member.points, byPct));
@@ -582,6 +611,7 @@
             <div class="pos-total-row" style="font-size:1.4rem;font-weight:800;color:var(--brand)"><span>TỔNG PHẢI THU</span><span>${fmt(S.preview.total)}</span></div>
             ${S.member ? `<div class="pos-total-row"><span>Hội viên</span><span>${esc(S.member.fullName)}</span></div>` : ''}`;
         S.payMethod = 'CASH'; S.cash = 0;
+        const chk = $('confirmReceived'); if (chk) chk.checked = false;
         selectMethod('CASH'); updateCashDisplay();
         new bootstrap.Modal(payModalEl).show();
     }
@@ -590,6 +620,10 @@
         document.querySelectorAll('.pay-method').forEach(el => el.classList.toggle('sel', el.dataset.m === m));
         $('cashPane').style.display = m === 'CASH' ? '' : 'none';
         $('confirmPane').style.display = m === 'CASH' ? 'none' : '';
+        const nameEl = $('confirmMethodName');
+        if (nameEl) nameEl.textContent = m === 'TRANSFER' ? 'chuyển khoản' : m === 'CARD' ? 'thẻ' : 'phương thức này';
+        const chk = $('confirmReceived');
+        if (chk) chk.checked = false;
         updateConfirmBtn();
     }
     document.querySelectorAll('.pay-method').forEach(el => el.addEventListener('click', () => selectMethod(el.dataset.m)));
@@ -682,6 +716,7 @@
         $('payBody').classList.remove('d-none'); $('successWrap').classList.add('d-none');
         $('payModalLabel').textContent = 'Thanh toán';
         $('payError').innerHTML = '';
+        const chk = $('confirmReceived'); if (chk) chk.checked = false;
     });
 
     // ---------- Phím tắt ----------

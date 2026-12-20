@@ -17,7 +17,15 @@ catch (Exception ex)
     Console.Error.WriteLine($"[Startup] Không thể tự động cập nhật cột ẩn danh cho bảng members ({ex.GetType().Name}: {ex.Message}) - hãy chạy Scripts/AddMemberAnonymizeBackup.sql.");
 }
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    var p = options.ModelBindingMessageProvider;
+    p.SetValueMustNotBeNullAccessor(_ => "Trường này không được để trống.");
+    p.SetValueIsInvalidAccessor(val => $"Giá trị '{val}' không hợp lệ.");
+    p.SetAttemptedValueIsInvalidAccessor((val, field) => $"Giá trị '{val}' không hợp lệ cho {field}.");
+    p.SetMissingBindRequiredValueAccessor(field => $"Vui lòng nhập {field}.");
+    p.SetMissingKeyOrValueAccessor(() => "Vui lòng nhập giá trị.");
+});
 builder.Services.AddMemoryCache();
 
 // Đăng ký các lớp DAL

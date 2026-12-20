@@ -17,6 +17,7 @@
         <div class="col-md-6 mb-3">
             <label asp-for="StartTime" class="form-label"></label>
             <input asp-for="StartTime" type="time" class="form-control" />
+            <span asp-validation-for="StartTime" class="text-danger"></span>
         </div>
         <div class="col-md-6 mb-3">
             <label asp-for="EndTime" class="form-label"></label>

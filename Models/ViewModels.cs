@@ -282,26 +282,33 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
         [StringLength(100, ErrorMessage = "Tên khuyến mãi tối đa 100 ký tự")]
         public string Name { get; set; } = "";
 
+        [Display(Name = "Loại giảm")]
         [Required(ErrorMessage = "Vui lòng chọn loại giảm")]
         public string DiscountType { get; set; } = "PERCENT"; // PERCENT / AMOUNT
 
+        [Display(Name = "Mức giảm")]
         [Range(1, int.MaxValue, ErrorMessage = "Mức giảm phải lớn hơn 0")]
         public int DiscountValue { get; set; }
 
-        [Range(0, int.MaxValue)]
+        [Display(Name = "Giá trị tối thiểu (đ)")]
+        [Range(0, int.MaxValue, ErrorMessage = "Giá trị tối thiểu phải từ 0 trở lên")]
         public int MinOrder { get; set; }
 
-        [Range(1, int.MaxValue)]
+        [Display(Name = "Giảm tối đa (đ, chỉ áp dụng loại %)")]
+        [Range(1, int.MaxValue, ErrorMessage = "Giảm tối đa phải lớn hơn 0")]
         public int? MaxDiscount { get; set; }
 
+        [Display(Name = "Ngày bắt đầu")]
         [Required(ErrorMessage = "Vui lòng chọn ngày bắt đầu")]
         [DataType(DataType.DateTime)]
         public DateTime StartDate { get; set; } = DateTime.Today;
 
+        [Display(Name = "Ngày kết thúc")]
         [Required(ErrorMessage = "Vui lòng chọn ngày kết thúc")]
         [DataType(DataType.DateTime)]
         public DateTime EndDate { get; set; } = DateTime.Today.AddDays(30);
 
+        [Display(Name = "Đang áp dụng")]
         public bool Active { get; set; } = true;
     }
 
@@ -310,17 +317,21 @@ namespace NET108_LAB3_NHOM2_SD22301.Models
     {
         public int Id { get; set; }
 
+        [Display(Name = "Tên ca")]
         [Required(ErrorMessage = "Vui lòng nhập tên ca")]
         public string Name { get; set; } = "";
 
+        [Display(Name = "Giờ bắt đầu")]
         [Required(ErrorMessage = "Vui lòng nhập giờ bắt đầu")]
         [DataType(DataType.Time)]
         public TimeSpan StartTime { get; set; }
 
+        [Display(Name = "Giờ kết thúc")]
         [Required(ErrorMessage = "Vui lòng nhập giờ kết thúc")]
         [DataType(DataType.Time)]
         public TimeSpan EndTime { get; set; }
 
+        [Display(Name = "Đang dùng")]
         public bool Active { get; set; } = true;
     }
 

@@ -25,6 +25,7 @@
                 <option value="PERCENT">Phần trăm (%)</option>
                 <option value="AMOUNT">Số tiền (đ)</option>
             </select>
+            <span asp-validation-for="DiscountType" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="DiscountValue" class="form-label"></label>
@@ -32,16 +33,19 @@
             <span asp-validation-for="DiscountValue" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
-            <label asp-for="MinOrder" class="form-label">Giá trị tối thiểu (đ)</label>
+            <label asp-for="MinOrder" class="form-label"></label>
             <input asp-for="MinOrder" type="number" class="form-control" />
+            <span asp-validation-for="MinOrder" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
-            <label asp-for="MaxDiscount" class="form-label">Giảm tối đa (đ, chỉ %)</label>
+            <label asp-for="MaxDiscount" class="form-label"></label>
             <input asp-for="MaxDiscount" type="number" class="form-control" />
+            <span asp-validation-for="MaxDiscount" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="StartDate" class="form-label"></label>
             <input asp-for="StartDate" type="datetime-local" class="form-control" />
+            <span asp-validation-for="StartDate" class="text-danger"></span>
         </div>
         <div class="col-md-4 mb-3">
             <label asp-for="EndDate" class="form-label"></label>
@@ -51,7 +55,7 @@
     </div>
     <div class="form-check mb-3">
         <input asp-for="Active" class="form-check-input" />
-        <label asp-for="Active" class="form-check-label">Đang áp dụng</label>
+        <label asp-for="Active" class="form-check-label"></label>
     </div>
     <button class="btn btn-primary">Lưu</button>
     <a href="/Promotions/Index" class="btn btn-outline-secondary">Hủy</a>
