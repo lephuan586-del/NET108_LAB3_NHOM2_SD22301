@@ -21,6 +21,7 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         public IActionResult Index(string? keyword)
         {
             ViewBag.Keyword = keyword;
+            ViewBag.BillRelatedUserIds = UserDAL.GetBillRelatedUserIds();
             return View(UserDAL.Search(keyword));
         }
 
@@ -144,6 +145,48 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             }
             u.ToggleActive();
             TempData["Msg"] = u.Active ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Xóa tài khoản nhân viên chưa gắn với hóa đơn
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var user = UserDAL.GetById(id);
+            if (user == null) return NotFound();
+
+            if (id == AuthUtil.UserId(User))
+            {
+                TempData["Error"] = "Không thể xóa chính tài khoản của mình";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (user.Role && user.Active && UserDAL.CountActiveManagers(id) == 0)
+            {
+                TempData["Error"] = "Không thể xóa Quản lý cuối cùng còn hoạt động";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (UserDAL.HasBills(id))
+            {
+                TempData["Error"] = "Không thể xóa: nhân viên này đã có hóa đơn. Bạn có thể dùng chức năng Khóa tài khoản.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                if (!UserDAL.DeleteWithSchedules(id))
+                {
+                    TempData["Error"] = "Không thể xóa tài khoản nhân viên";
+                    return RedirectToAction(nameof(Index));
+                }
+                TempData["Msg"] = "Đã xóa tài khoản nhân viên";
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)
+            {
+                TempData["Error"] = "Không thể xóa: tài khoản đang được sử dụng trong dữ liệu khác";
+            }
             return RedirectToAction(nameof(Index));
         }
     }

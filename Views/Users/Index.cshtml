@@ -1,6 +1,8 @@
 @model List<NET108_LAB3_NHOM2_SD22301.DAL.UserDAL>
 @{
     ViewData["Title"] = "Quản lý nhân viên";
+    var currentUserId = NET108_LAB3_NHOM2_SD22301.Utils.AuthUtil.UserId(User);
+    var billRelatedUserIds = ViewBag.BillRelatedUserIds as System.Collections.Generic.HashSet<int> ?? new System.Collections.Generic.HashSet<int>();
 }
 <div class="ad-page-header">
     <div><h1>Quản lý nhân viên</h1><div class="ad-sub">Tài khoản và phân quyền nhân sự</div></div>
@@ -23,16 +25,51 @@
                 <td>@(u.Active ? "Hoạt động" : "Bị khóa")</td>
                 <td>
                     <a href="/Users/Edit/@u.Id" class="btn btn-sm btn-warning">Sửa</a>
-                    @if (u.Id != NET108_LAB3_NHOM2_SD22301.Utils.AuthUtil.UserId(User))
+                    @if (u.Id != currentUserId)
                     {
                         <form method="post" action="/Users/ToggleActive" class="d-inline">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@u.Id" />
                             <button class="btn btn-sm @(u.Active ? "btn-danger" : "btn-success")">@(u.Active ? "Khóa" : "Mở khóa")</button>
                         </form>
+                        if (billRelatedUserIds.Contains(u.Id))
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger" disabled title="Đã có hóa đơn, không thể xóa"><i class="bi bi-trash me-1"></i>Xóa</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteUserModal" data-user-id="@u.Id" data-user-name="@u.FullName"><i class="bi bi-trash me-1"></i>Xóa</button>
+                        }
                     }
                 </td>
             </tr>
         }
     </tbody>
 </table>
+
+<div class="modal fade" id="deleteUserModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content p-3">
+        <h6>Xóa nhân viên</h6>
+        <p id="deleteUserMessage"></p>
+        <form method="post" action="/Users/Delete">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="deleteUserId" />
+            <button class="btn btn-danger">Xác nhận xóa</button>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        var modal = document.getElementById('deleteUserModal');
+        if (!modal) return;
+        modal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            document.getElementById('deleteUserId').value = button.getAttribute('data-user-id');
+            document.getElementById('deleteUserMessage').textContent = 'Xóa vĩnh viễn nhân viên ' + (button.getAttribute('data-user-name') || '') + '? Hành động này không thể hoàn tác.';
+        });
+    })();
+</script>
+}

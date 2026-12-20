@@ -1,4 +1,5 @@
 using System.Data;
+using Microsoft.Data.SqlClient;
 using NET108_LAB3_NHOM2_SD22301.Utils;
 
 namespace NET108_LAB3_NHOM2_SD22301.DAL
@@ -120,6 +121,82 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
             List<object> parameters = new List<object> { id };
             int rowsAffected = DBUtil.executeNonQuery(sql, parameters);
             return rowsAffected > 0;
+        }
+
+        /// <summary>
+        /// Xóa người dùng và toàn bộ lịch làm việc trong cùng một transaction
+        /// </summary>
+        public static bool DeleteWithSchedules(int id)
+        {
+            using var conn = new SqlConnection(DBUtil.connString);
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                using (var cmd = new SqlCommand("DELETE FROM work_schedules WHERE user_id = @1", conn, tx))
+                {
+                    DBUtil.AddParameters(cmd, new List<object> { id });
+                    cmd.ExecuteNonQuery();
+                }
+
+                using (var cmd = new SqlCommand("DELETE FROM users WHERE id = @1", conn, tx))
+                {
+                    DBUtil.AddParameters(cmd, new List<object> { id });
+                    if (cmd.ExecuteNonQuery() == 0)
+                    {
+                        tx.Rollback();
+                        return false;
+                    }
+                }
+
+                tx.Commit();
+                return true;
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Đếm số hóa đơn do nhân viên tạo (tính mọi trạng thái)
+        /// </summary>
+        public static int CountBills(int userId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM bills WHERE user_id = @1", new List<object> { userId });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>
+        /// Kiểm tra nhân viên đã tạo hóa đơn hoặc từng điều chỉnh hóa đơn
+        /// </summary>
+        public static bool HasBills(int userId)
+        {
+            return CountBills(userId) > 0 || CountBillAdjustments(userId) > 0;
+        }
+
+        private static int CountBillAdjustments(int userId)
+        {
+            object? r = DBUtil.executeScalar("SELECT COUNT(*) FROM bill_adjustments WHERE adjusted_by = @1", new List<object> { userId });
+            return r == null ? 0 : Convert.ToInt32(r);
+        }
+
+        /// <summary>
+        /// Lấy tập user_id đã gắn với hóa đơn (tạo hóa đơn hoặc điều chỉnh hóa đơn)
+        /// </summary>
+        public static HashSet<int> GetBillRelatedUserIds()
+        {
+            string sql = @"SELECT user_id FROM bills
+                           UNION
+                           SELECT adjusted_by FROM bill_adjustments WHERE adjusted_by IS NOT NULL";
+            DataTable dt = DBUtil.queryDataTable(sql, null);
+            HashSet<int> ids = new HashSet<int>();
+            foreach (DataRow row in dt.Rows)
+            {
+                ids.Add(Convert.ToInt32(row["user_id"]));
+            }
+            return ids;
         }
 
         /// <summary>
