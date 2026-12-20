@@ -63,6 +63,11 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
                 TempData["Error"] = "Hóa đơn đã hủy trước đó";
                 return RedirectToAction(nameof(Details), new { id });
             }
+            if (bill.Status == "PAID")
+            {
+                TempData["Error"] = "Không thể hủy hóa đơn đã thanh toán";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             if (string.IsNullOrWhiteSpace(reason))
             {
                 TempData["Error"] = "Vui lòng nhập lý do hủy";
@@ -85,29 +90,12 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
         {
             var bill = BillDAL.GetById(id);
             if (bill == null) return NotFound();
-            if (bill.Status != "PAID")
+            if (bill.Status == "PAID")
             {
-                TempData["Error"] = "Chỉ có thể điều chỉnh phương thức thanh toán cho hóa đơn đã thanh toán";
+                TempData["Error"] = "Hóa đơn đã thanh toán không được phép điều chỉnh phương thức thanh toán";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            var validMethods = new[] { "CASH", "TRANSFER", "CARD" };
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(model.PaymentMethod) || !validMethods.Contains(model.PaymentMethod))
-            {
-                TempData["Error"] = "Vui lòng chọn phương thức hợp lệ và nhập lý do";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            if (model.PaymentMethod == "CASH" && (!model.CashReceived.HasValue || model.CashReceived.Value < bill.Total))
-            {
-                TempData["Error"] = "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền hóa đơn";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            int? cashReceived = model.PaymentMethod == "CASH" ? model.CashReceived : null;
-            if (!BillDAL.AdjustPaymentMethod(id, model.PaymentMethod, cashReceived, model.Reason.Trim(), AuthUtil.UserId(User), out string? err))
-            {
-                TempData["Error"] = err ?? "Điều chỉnh thất bại";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            TempData["Msg"] = "Đã điều chỉnh phương thức thanh toán";
+            TempData["Error"] = "Không thể điều chỉnh phương thức thanh toán cho hóa đơn này";
             return RedirectToAction(nameof(Details), new { id });
         }
 

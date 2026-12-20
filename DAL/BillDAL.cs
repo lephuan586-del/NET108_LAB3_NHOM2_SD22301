@@ -403,7 +403,7 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
-        /// Hủy phiếu + hoàn/thu hồi điểm hội viên trong 1 transaction
+        /// Hủy phiếu PENDING (không cho phép hủy hóa đơn đã thanh toán hoặc đã hủy)
         /// </summary>
         public static bool CancelWithPoints(int billId, string reason)
         {
@@ -415,27 +415,11 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
                     try
                     {
                         var bill = LoadInTx(conn, tx, billId);
-                        if (bill == null || bill.Status == "CANCELLED") { tx.Rollback(); return false; }
-                        string oldStatus = bill.Status ?? "";
-                        using (var cmd = new SqlCommand("UPDATE bills SET status='CANCELLED', cancel_reason=@1 WHERE id=@2 AND status=@3 AND status <> 'CANCELLED'", conn, tx))
+                        if (bill == null || bill.Status != "PENDING") { tx.Rollback(); return false; }
+                        using (var cmd = new SqlCommand("UPDATE bills SET status='CANCELLED', cancel_reason=@1 WHERE id=@2 AND status='PENDING'", conn, tx))
                         {
-                            DBUtil.AddParameters(cmd, new List<object> { reason, billId, oldStatus });
+                            DBUtil.AddParameters(cmd, new List<object> { reason, billId });
                             if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); return false; }
-                        }
-                        if (bill.MemberId.HasValue && oldStatus == "PAID")
-                        {
-                            // Hoàn điểm đã dùng (+), thu hồi điểm đã cộng (-, không để <0)
-                            int refund = bill.PointsUsed;
-                            int clawback = Math.Min(bill.PointsEarned, bill.MemberPoints + refund);
-                            if (refund > 0)
-                                InsertPointTx(conn, tx, bill.MemberId.Value, billId, refund, "REVERSE", $"Hoàn điểm đã dùng do hủy hóa đơn {bill.Code}");
-                            if (clawback > 0)
-                                InsertPointTx(conn, tx, bill.MemberId.Value, billId, -clawback, "REVERSE", $"Thu hồi điểm đã tích do hủy hóa đơn {bill.Code}");
-                            using (var cmd = new SqlCommand("UPDATE members SET points = points + @1, total_spent = CASE WHEN total_spent - @2 < 0 THEN 0 ELSE total_spent - @2 END WHERE id = @3", conn, tx))
-                            {
-                                DBUtil.AddParameters(cmd, new List<object> { refund - clawback, bill.Total, bill.MemberId.Value });
-                                cmd.ExecuteNonQuery();
-                            }
                         }
                         tx.Commit();
                         return true;
@@ -609,70 +593,20 @@ namespace NET108_LAB3_NHOM2_SD22301.DAL
         }
 
         /// <summary>
-        /// Điều chỉnh phương thức thanh toán an toàn (khóa dòng, không ghi đè cancel_reason, lưu lịch sử vào bill_adjustments)
+        /// Đã vô hiệu hóa điều chỉnh phương thức thanh toán (hóa đơn đã thanh toán chỉ được xem chi tiết)
         /// </summary>
         public static bool AdjustPaymentMethod(int billId, string newMethod, int? cashReceived, string reason, int adjustedBy, out string? error)
         {
-            error = null;
-            using (var conn = new SqlConnection(DBUtil.connString))
+            var bill = GetById(billId);
+            if (bill == null)
             {
-                conn.Open();
-                using (var tx = conn.BeginTransaction())
-                {
-                    try
-                    {
-                        var bill = LoadInTx(conn, tx, billId);
-                        if (bill == null) { tx.Rollback(); error = "Không tìm thấy hóa đơn"; return false; }
-                        if (bill.Status != "PAID") { tx.Rollback(); error = "Chỉ được điều chỉnh hóa đơn đã thanh toán"; return false; }
-
-                        string? oldMethod = null;
-                        using (var cmdOld = new SqlCommand("SELECT payment_method FROM bills WHERE id=@1", conn, tx))
-                        {
-                            cmdOld.Parameters.AddWithValue("@1", billId);
-                            var o = cmdOld.ExecuteScalar();
-                            oldMethod = o == null || o == DBNull.Value ? null : o.ToString();
-                        }
-
-                        if (newMethod == "CASH" && (!cashReceived.HasValue || cashReceived.Value < bill.Total))
-                        {
-                            tx.Rollback();
-                            error = "Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền hóa đơn";
-                            return false;
-                        }
-                        int? finalCash = newMethod == "CASH" ? cashReceived : null;
-
-                        using (var cmd = new SqlCommand("UPDATE bills SET payment_method=@1, cash_received=@2 WHERE id=@3 AND status='PAID'", conn, tx))
-                        {
-                            DBUtil.AddParameters(cmd, new List<object> { newMethod, (object?)finalCash ?? DBNull.Value, billId });
-                            if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); error = "Hóa đơn đã thay đổi trạng thái"; return false; }
-                        }
-
-                        using (var cmdLog = new SqlCommand(
-                            "INSERT INTO bill_adjustments (bill_id, old_payment_method, new_payment_method, reason, adjusted_by) VALUES (@1,@2,@3,@4,@5)", conn, tx))
-                        {
-                            DBUtil.AddParameters(cmdLog, new List<object> { billId, (object?)oldMethod ?? DBNull.Value, newMethod, reason, adjustedBy });
-                            cmdLog.ExecuteNonQuery();
-                        }
-
-                        tx.Commit();
-                        return true;
-                    }
-                    catch (SqlException ex)
-                    {
-                        try { tx.Rollback(); } catch { }
-                        error = ex.Number is 208 or 207 or 2812
-                            ? "Chức năng điều chỉnh chưa sẵn sàng (thiếu bảng lịch sử), vui lòng liên hệ quản trị"
-                            : "Điều chỉnh thất bại do lỗi hệ thống, vui lòng thử lại";
-                        return false;
-                    }
-                    catch
-                    {
-                        try { tx.Rollback(); } catch { }
-                        error = "Điều chỉnh thất bại";
-                        return false;
-                    }
-                }
+                error = "Không tìm thấy hóa đơn";
+                return false;
             }
+            error = bill.Status == "PAID"
+                ? "Hóa đơn đã thanh toán không được phép điều chỉnh phương thức thanh toán"
+                : "Không thể điều chỉnh phương thức thanh toán cho hóa đơn này";
+            return false;
         }
 
         // ===== Thống kê nhanh cho dashboard nhân viên =====

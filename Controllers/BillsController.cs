@@ -201,7 +201,8 @@ namespace NET108_LAB3_NHOM2_SD22301.Controllers
             bill.Status = "PENDING";
             if (!BillDAL.UpdateWithDetails(bill, details))
                 return BadRequest(new { ok = false, message = "Cập nhật phiếu thất bại (phiếu có thể đã thay đổi trạng thái)" });
-            return Ok(new { ok = true, id, total });
+            TempData["Msg"] = $"Đã cập nhật phiếu {bill.Code}";
+            return Ok(new { ok = true, id, code = bill.Code, total, redirectUrl = Url.Action(nameof(MyBills)) });
         }
 
         private static bool ValidateAndComputePoints(MemberDAL? member, int requestedPoints, int afterDiscount,
