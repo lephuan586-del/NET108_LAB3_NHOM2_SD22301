@@ -39,7 +39,7 @@
                             <input type="hidden" name="id" value="@m.Id" />
                             <button class="btn btn-sm @(m.Active ? "btn-danger" : "btn-success")">@(m.Active ? "Khóa" : "Mở")</button>
                         </form>
-                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#adj@m.Id">Điểm</button>
+                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#adj@(m.Id)">Điểm</button>
                         <form method="post" action="/Members/Anonymize" onsubmit="return confirm('Thông tin hội viên sẽ bị ẩn. Có thể mở lại để khôi phục. Tiếp tục?')">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@m.Id" />
@@ -56,7 +56,7 @@
 
 @foreach (var m in Model)
 {
-    <div class="modal fade" id="adj@m.Id" tabindex="-1">
+    <div class="modal fade" id="adj@(m.Id)" tabindex="-1">
         <div class="modal-dialog"><div class="modal-content p-3">
             <h6>Điều chỉnh điểm - @m.FullName (@m.Points điểm)</h6>
             <form method="post" action="/Members/AdjustPoints">
